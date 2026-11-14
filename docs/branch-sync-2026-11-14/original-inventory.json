@@ -1,0 +1,2892 @@
+{
+  "schema": 1,
+  "repository": "D:\\workplace\\antigravity\\pixel-gallery\\.codex-worktrees\\sync-feature-2",
+  "local": "4a414615e873092e440ffcb9d50fc440716ad919",
+  "upstream": "7833d38f6d91bc1b2fb187b9733232bdaef7c55c",
+  "merge_base": "7e6bec97bd9c6ebc5a4351e7115d3cb2a6ba5542",
+  "counts": {
+    "M": 49,
+    "D": 40,
+    "A": 61
+  },
+  "path_count": 150,
+  "files": [
+    {
+      "path": ".gitignore",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6a5cc4ef3f17880c043b82fed35759584e860f3b",
+        "sha256": "c8510dafdeb5bfa845037effa0e9936df6af0714408c8a85727e0a47fa6932ae"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f15a4aeda169ad2b9de7877aec06e58a928c866e",
+        "sha256": "dc122f21fbe960c2124eb71a87734955d593db17bd151b3e8623bf26241e93be"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "1917d13a63cb0c7ab9b0251647599672cb2dcb87",
+        "sha256": "1efe0e17ea950907d5fda9c6cbb6a277ceefaa52ad4a4e047ee7c338d3f48043"
+      }
+    },
+    {
+      "path": ".temp_aar/GlideImageSource.kt",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "843619f5b630caac86e222e0315b99bfd3b508fd",
+        "sha256": "0a28e8d5ea816ca171a88d5d34979e003c93ce696badef1c703fb40df33a8fd8"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "843619f5b630caac86e222e0315b99bfd3b508fd",
+        "sha256": "0a28e8d5ea816ca171a88d5d34979e003c93ce696badef1c703fb40df33a8fd8"
+      }
+    },
+    {
+      "path": ".temp_aar/extracted/AndroidManifest.xml",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "01ec7c6f986caaf6a7c225fbcd01f6df547288eb",
+        "sha256": "cfe6a9dcf332a5cff436d4781c2a3b2eadf9d2934f76ab0cf1ac837c0991cfc4"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "01ec7c6f986caaf6a7c225fbcd01f6df547288eb",
+        "sha256": "cfe6a9dcf332a5cff436d4781c2a3b2eadf9d2934f76ab0cf1ac837c0991cfc4"
+      }
+    },
+    {
+      "path": ".temp_aar/extracted/classes.jar",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "dcdaf7a384ee2bce9462360b1381cff1166f2a93",
+        "sha256": "0f276ae1828ec80aeb92dcc82d0d87f3f3ab1e9446bfeac75a2e13873a9c3a4f"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "dcdaf7a384ee2bce9462360b1381cff1166f2a93",
+        "sha256": "0f276ae1828ec80aeb92dcc82d0d87f3f3ab1e9446bfeac75a2e13873a9c3a4f"
+      }
+    },
+    {
+      "path": ".temp_aar/extracted/me/saket/telephoto/zoomable/internal/FixedSizePainterKt.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "bed110eb341f450fb7ba10b34efe04ffd22acc03",
+        "sha256": "19e4fcb9cc31429ca0a924342faf024c0fc8290628115355d4d03f41a0b88768"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "bed110eb341f450fb7ba10b34efe04ffd22acc03",
+        "sha256": "19e4fcb9cc31429ca0a924342faf024c0fc8290628115355d4d03f41a0b88768"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/AndroidManifest.xml",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6830c5a7b96878153bfcebbaa7618b1878dc8a7b",
+        "sha256": "4c8eff92cf6684919c798838661c967f544fdaef8b801ce7e197e071cecd2d32"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6830c5a7b96878153bfcebbaa7618b1878dc8a7b",
+        "sha256": "4c8eff92cf6684919c798838661c967f544fdaef8b801ce7e197e071cecd2d32"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/META-INF/glide_release.kotlin_module",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "5d0aacdc56e00f67eed17c531902feb1c2307224",
+        "sha256": "6d2bc6f73fdab4158395afae87dc054440c58bc6a2470e5df07659e801798c93"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "5d0aacdc56e00f67eed17c531902feb1c2307224",
+        "sha256": "6d2bc6f73fdab4158395afae87dc054440c58bc6a2470e5df07659e801798c93"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/classes.jar",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "5acf97a998e72e96fbfb3c0e28350981d06f7a55",
+        "sha256": "0d2a58cd9fe6139b64601cc33cd8dd4e17fe08aaa5c119c516be50f622550cf3"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "5acf97a998e72e96fbfb3c0e28350981d06f7a55",
+        "sha256": "0d2a58cd9fe6139b64601cc33cd8dd4e17fe08aaa5c119c516be50f622550cf3"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/glide.zip",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6865ba085d36301fce5dbfdc8313dfbbd4df00f3",
+        "sha256": "3f218ae3aa84b12be0f8f243fd779cc30fe2b34dad2a72f2828b815247f6f44c"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6865ba085d36301fce5dbfdc8313dfbbd4df00f3",
+        "sha256": "3f218ae3aa84b12be0f8f243fd779cc30fe2b34dad2a72f2828b815247f6f44c"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/AsyncGlideSize.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "315b5aaf67c8001752b86f2634ee237e1943443d",
+        "sha256": "d05b775dd6fa5b950183b120eb31faba6a40049c98c617ed2717fc862de8cdce"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "315b5aaf67c8001752b86f2634ee237e1943443d",
+        "sha256": "d05b775dd6fa5b950183b120eb31faba6a40049c98c617ed2717fc862de8cdce"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/FlowTarget$1.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "62b73ac097299ce641eccfe2b29b9d1abfccead6",
+        "sha256": "d7a2e5793e413f01fc0e00c7f59a83b66296e9a6e78a3297a4184858406d4ba9"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "62b73ac097299ce641eccfe2b29b9d1abfccead6",
+        "sha256": "d7a2e5793e413f01fc0e00c7f59a83b66296e9a6e78a3297a4184858406d4ba9"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/FlowTarget.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "68ed540cb51615eef33be409c0fc4465bd1fdb49",
+        "sha256": "05789f1e58ade7b399e36df5d4c837b821dbcc6c35ae96ee30516207f83ad411"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "68ed540cb51615eef33be409c0fc4465bd1fdb49",
+        "sha256": "05789f1e58ade7b399e36df5d4c837b821dbcc6c35ae96ee30516207f83ad411"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/FlowsKt$flow$1$1.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "472f22977dddb170d3a50b0036b97a7bc70b0ce8",
+        "sha256": "fa6d4df90f1eae4c640c406da01c821bd91d237cde49536b33d5258edff63c7a"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "472f22977dddb170d3a50b0036b97a7bc70b0ce8",
+        "sha256": "fa6d4df90f1eae4c640c406da01c821bd91d237cde49536b33d5258edff63c7a"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/FlowsKt$flow$1.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "17cd7c19ecfd1be425ce00b4701c7beec371452b",
+        "sha256": "fc9a454153c8a052feae988933815e65537cd50b1a796bb5c9872dd5a17722ac"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "17cd7c19ecfd1be425ce00b4701c7beec371452b",
+        "sha256": "fc9a454153c8a052feae988933815e65537cd50b1a796bb5c9872dd5a17722ac"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/FlowsKt.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "7baebed9cce9c24716841534ec124b95894c1f21",
+        "sha256": "72962cd35643c50bf68ccc55d8e76b5d7d4ac842f702ea4f7687fa2f5a34f2e0"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "7baebed9cce9c24716841534ec124b95894c1f21",
+        "sha256": "72962cd35643c50bf68ccc55d8e76b5d7d4ac842f702ea4f7687fa2f5a34f2e0"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/ForwardingDiskCacheStrategy.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "bc41194c112f445aac1d2db0624bc3528227cdfd",
+        "sha256": "b7212930ac08f9b720279f659767286a0ed70c673cb3f3c06c951f15c931ee5b"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "bc41194c112f445aac1d2db0624bc3528227cdfd",
+        "sha256": "b7212930ac08f9b720279f659767286a0ed70c673cb3f3c06c951f15c931ee5b"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/GlideFlowInstant.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "20771fc0c63776c535882edab15af4dfe1307cf5",
+        "sha256": "86133c17a57123495dada1a14df0a66c077e0a60652a68168bca29f3bf8c481f"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "20771fc0c63776c535882edab15af4dfe1307cf5",
+        "sha256": "86133c17a57123495dada1a14df0a66c077e0a60652a68168bca29f3bf8c481f"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/GlideImageResolver$downloadAsFile$2.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "bf7250788884b0b2965c717be294c84e79226413",
+        "sha256": "8e36b892d1e977009108c5b52a51102dd650b2931785ca7bebbbf48c2f8be88c"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "bf7250788884b0b2965c717be294c84e79226413",
+        "sha256": "8e36b892d1e977009108c5b52a51102dd650b2931785ca7bebbbf48c2f8be88c"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/GlideImageResolver$work$2.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6627d55ed46ce23c26a9fa159986ee03747102c3",
+        "sha256": "4633920dd60dfd068883c5f49d6e31a649fa5260b801ff7d5c46c6b70c327366"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6627d55ed46ce23c26a9fa159986ee03747102c3",
+        "sha256": "4633920dd60dfd068883c5f49d6e31a649fa5260b801ff7d5c46c6b70c327366"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/GlideImageResolver$work$3$emit$1.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "b5b480cde67fe4b14ef9ea26e6b367393572cf58",
+        "sha256": "1d340ee5c56500e3da6d7bc90b79d4b50f8f64d4112417c415761203fa54cf74"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "b5b480cde67fe4b14ef9ea26e6b367393572cf58",
+        "sha256": "1d340ee5c56500e3da6d7bc90b79d4b50f8f64d4112417c415761203fa54cf74"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/GlideImageResolver$work$3.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "1eaf24e29a8896176f8fc1b9a64b302a36a3b612",
+        "sha256": "209b5ef9ad55dc6c85df6b6ce380f5eac396c4f0c43deb3f584347aa35327b08"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "1eaf24e29a8896176f8fc1b9a64b302a36a3b612",
+        "sha256": "209b5ef9ad55dc6c85df6b6ce380f5eac396c4f0c43deb3f584347aa35327b08"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/GlideImageResolver.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "d702d92488fafa74d24f9690b26d7eb7a7d999c9",
+        "sha256": "ed69aeb4e3235b2ef85ac911bd42fac5c6127a7c13d1f1a1cbe311c5442a282b"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "d702d92488fafa74d24f9690b26d7eb7a7d999c9",
+        "sha256": "ed69aeb4e3235b2ef85ac911bd42fac5c6127a7c13d1f1a1cbe311c5442a282b"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/GlideImageSource$resolve$resolver$1$1.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "3caf546c8d31cf1f2c320c798624ea9c73165fe5",
+        "sha256": "2afa8f5f5798811c85004a1e7bec4891594e5f1540838e7f6aa44cad9842c322"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "3caf546c8d31cf1f2c320c798624ea9c73165fe5",
+        "sha256": "2afa8f5f5798811c85004a1e7bec4891594e5f1540838e7f6aa44cad9842c322"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/GlideImageSource.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "b2c25fda93521f5e393d8e531be7b7bd4d59a356",
+        "sha256": "5da851fdd44affae09cc3035b6ce39e32bca6ab5ed7be9ad33b2109bc956289b"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "b2c25fda93521f5e393d8e531be7b7bd4d59a356",
+        "sha256": "5da851fdd44affae09cc3035b6ce39e32bca6ab5ed7be9ad33b2109bc956289b"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/GlideImageSourceKt.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "002e2ed5724193926011d0fa7c367029e8128104",
+        "sha256": "0a16e135f2ede3495aa8317d8a94d69089874c3fa6c7658bdbace60b3e3c494e"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "002e2ed5724193926011d0fa7c367029e8128104",
+        "sha256": "0a16e135f2ede3495aa8317d8a94d69089874c3fa6c7658bdbace60b3e3c494e"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/Placeholder.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "dd3b74a4691659d3da0467da428fdf1fba31f79d",
+        "sha256": "b425713772fb84263c585c12ca7bd05a24c769495e4c1270fe880a1b9794616b"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "dd3b74a4691659d3da0467da428fdf1fba31f79d",
+        "sha256": "b425713772fb84263c585c12ca7bd05a24c769495e4c1270fe880a1b9794616b"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/ResolvableGlideSize.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ebb11af735813d848f73ffff9969c648b9e48ed4",
+        "sha256": "c281eb4680c2915199f12e771e6d05725623bb7958796ccb01036e07fbb20f45"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ebb11af735813d848f73ffff9969c648b9e48ed4",
+        "sha256": "c281eb4680c2915199f12e771e6d05725623bb7958796ccb01036e07fbb20f45"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/Resource.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "288c427ff26ad4971904f714750f143acad2b2a4",
+        "sha256": "7525dc79273a6e15ebbb283e34626157929713b153987055d7dc34851bfca6e4"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "288c427ff26ad4971904f714750f143acad2b2a4",
+        "sha256": "7525dc79273a6e15ebbb283e34626157929713b153987055d7dc34851bfca6e4"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/Size.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "77b3705df0fb96f5f5bbefcd150f29dad56f00f1",
+        "sha256": "d0d7a88728e8b0346fef0479e7d9ba86e0a03358dd551ad6f638b213eb939240"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "77b3705df0fb96f5f5bbefcd150f29dad56f00f1",
+        "sha256": "d0d7a88728e8b0346fef0479e7d9ba86e0a03358dd551ad6f638b213eb939240"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/Status.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ef59ed189e3cf1cfbe2c9ba298eba3a058b7f3c2",
+        "sha256": "4a190022bf7a8e120b4940a75b0d1edd4c6060cecae84625a557e6155c5582ff"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ef59ed189e3cf1cfbe2c9ba298eba3a058b7f3c2",
+        "sha256": "4a190022bf7a8e120b4940a75b0d1edd4c6060cecae84625a557e6155c5582ff"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/ZoomableGlideImageKt$ZoomableGlideImage$1.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "82175b90356433ff17e760417dc38364451f4ff6",
+        "sha256": "f0428835f2832a7db7db5230b2ecb771ed7302b0e14c2f0d9eed902597ebca14"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "82175b90356433ff17e760417dc38364451f4ff6",
+        "sha256": "f0428835f2832a7db7db5230b2ecb771ed7302b0e14c2f0d9eed902597ebca14"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/ZoomableGlideImageKt$ZoomableGlideImage$2.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "560dc34932d7e9dec044d9ddb830e63953d580fe",
+        "sha256": "6293e5b83623897e3d4acc28c40f423c50c0c57460560660a7caa8d886359d95"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "560dc34932d7e9dec044d9ddb830e63953d580fe",
+        "sha256": "6293e5b83623897e3d4acc28c40f423c50c0c57460560660a7caa8d886359d95"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/ZoomableGlideImageKt$glide$1.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a060b2ee4a8687b2bf3d0c373e1990ae05039b80",
+        "sha256": "f5fa0987fe1d7e97a46e2d77cd9b80355c3b1655b37dc8d39b967980b430f353"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a060b2ee4a8687b2bf3d0c373e1990ae05039b80",
+        "sha256": "f5fa0987fe1d7e97a46e2d77cd9b80355c3b1655b37dc8d39b967980b430f353"
+      }
+    },
+    {
+      "path": ".temp_aar/glide_extracted/me/saket/telephoto/zoomable/glide/ZoomableGlideImageKt.class",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "9965d737fc50873b492e832fd3d1817f6e0c0720",
+        "sha256": "8e0dcede0ff5ed017f8c73f1422c404e5394f0d9a82f88756d666ea973ef05a1"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "9965d737fc50873b492e832fd3d1817f6e0c0720",
+        "sha256": "8e0dcede0ff5ed017f8c73f1422c404e5394f0d9a82f88756d666ea973ef05a1"
+      }
+    },
+    {
+      "path": ".temp_aar/zoomable-image.zip",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "21d4e0dbbb1b0306d5b8f5e2b71fec55489ecf78",
+        "sha256": "fa9588030e4d2a77fc89e22f02322ac91a70e8e28ea222f35ea0e37e2fffd4a3"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "21d4e0dbbb1b0306d5b8f5e2b71fec55489ecf78",
+        "sha256": "fa9588030e4d2a77fc89e22f02322ac91a70e8e28ea222f35ea0e37e2fffd4a3"
+      }
+    },
+    {
+      "path": "app/build.gradle.kts",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e34a7fe08c86a5ff295f232d95d2a9e72fdb2344",
+        "sha256": "318c982c7e2bea81286c200dbac7bc3d2261d39d650a2c20f788027326c6ba78"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6453a680238307d58a307e239228fe4f2608fe57",
+        "sha256": "039104786432bf46b2a1f05c388fe921dcebc2fadb406d952a179099df54c8ac"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "2cbbd50d57e990cd688dbd7f3615e5b3717b29bd",
+        "sha256": "f081c76163e97c0c9a75b0b8763c6d8b5bff36b8ffa543ab4044a71f87981c2d"
+      }
+    },
+    {
+      "path": "app/src/androidTest/kotlin/com/pixel/gallery/integration/BranchSettingsChecks.kt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "513b0cbc7064a6f059aa94d5a095c9d4ddb52dfd",
+        "sha256": "ef3872392005b0bfa56a5f248e4143b843496e058f7eea62f8be78f60bfd8c0d"
+      },
+      "upstream": null
+    },
+    {
+      "path": "app/src/androidTest/kotlin/com/pixel/gallery/integration/QuickSortSafetyInstrumentation.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "1f2e8d5011300e061f05654e5a2c2e10ff158d2d",
+        "sha256": "535f690fdf1e69aeb1fa64d3505f4dbb630c4d87fb883257e6a5215d54770b34"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "264670fd0e79089ee72a0c8772665a4d4c70392d",
+        "sha256": "c1e79fdecc81ec519514060fea9b2e71dc440e55f86c1769f291b83d016bcabe"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "716829cefe98abcdea377d3e33391f3e8ff902a0",
+        "sha256": "59cdbcf1ee705b74d2dc7eeeeca44f052f5c688947295227bc7d28b48a19ac1b"
+      }
+    },
+    {
+      "path": "app/src/main/AndroidManifest.xml",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e68f1bc4e50b82cea342c33165d8c482c6fb1981",
+        "sha256": "49d52429bcfd105bf85bf7ff97213c0e1c564ac1ffe240e53a8b628e5b0fafbd"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "4aaa62aa790a5dcd2d814bbfbf5549c684064b27",
+        "sha256": "f61f5bf5dbf59ed26ea445386fe71ca34c81313233158b995bb06d4cd5a367c4"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "52e253beb9d379aef5cdf3c683a7d793f41d0849",
+        "sha256": "cc26bb0d2aa45d41a92431b1efa1fcac4cfc229bf035e26ed3f6e2189ee1d40e"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/MainActivity.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a6f5e414ba940e02063efe84657e6993a4ab33e3",
+        "sha256": "2def8f6a11e6db684e476c67f0f67247025ad58f28cae92ec15611dfe9e55f93"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "60aa34a8e2dffe803d8f2e87935c12d75257e498",
+        "sha256": "75848967a31703d0be2f26ba35c5cb9096aeb5c185b9474b2665763f5b673360"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "03bd9902594b8002a3a732112025e82ec2654462",
+        "sha256": "23251edee95de961a7a809003b0012d296233c3c1c60fc52ff4d4dbfa2a7be45"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/data/repository/MediaRepository.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6003c58f6820c1949031ff4b38e5dd745894a1c3",
+        "sha256": "dbeeca3187dce7b609f3fd47990b309186c5e197e24d25911c77a2487f72e4da"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "c6662bd24752acf27ea843b5a97cfdf4adec6848",
+        "sha256": "cfdff579e8abec18b82997ab37e519f77079faa6128cb0e0a654b06a84f7ec23"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "9cc97922e2645df9cfb7553673bff5d26911d419",
+        "sha256": "bf117a7b3113eee3402f51c59f0db5328d08a872e0de26b21c8498f3c150dc9e"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/data/repository/SettingsRepository.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "d0f7fcb268762566fe8bceb3378701ce8eda0938",
+        "sha256": "5c25de4769f3356db441deb9eab868b626ebe0ec588b74394bfdb396cd85cfef"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "265356e8158cab28fedfc73d39fad9eabfa505e0",
+        "sha256": "e08a9e4b0eff74b8b872c009097277b079ace3386dc26b8a53d3d8b4e2c32f42"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "56ea213afad131c71d2037ebe6f005114b9682a9",
+        "sha256": "568f4f815ec3f28c6cac635946473e945ae4dec8f72de9e67a89eb47e0f5e4f2"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/glide/AvesAppGlideModule.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "9119f509a369a1bd2c1032322261dea8cb8bbc52",
+        "sha256": "b87841d22d5d714bff107db8562d46dfb4e16838de675716a1ca1ebc86b09729"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "48ea2c16c1dd615d4d363ac7407a8c3a325240cc",
+        "sha256": "0282c4c0cd9545a77f33215775482ba811131d70bb9acb0e00fe7721dca6f7c9"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "b919d2d0cbd3c5f71dd19ff42386795af9498690",
+        "sha256": "a882f6c166e6a4a152ecf5d04b58736e27e082a31d7d639c6fa4b6ef9971255e"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/glide/IndexedJpegScreenPreviewGlideModule.kt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "4645805cab263c2389d27bc76b91ef23bb1d40be",
+        "sha256": "cf20b81703291fa51fb5a8d75e6692e0f1288730688a315dd478d5d915d15208"
+      },
+      "upstream": null
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/glide/IndexedPngScreenPreviewGlideModule.kt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f8e763aeea8443ebd7cf7516aa5c61cdf5affb22",
+        "sha256": "08fb8121ad25fb6e92504d8441ad2e1175658e86487a8574255557c65dde96fb"
+      },
+      "upstream": null
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/MainScaffold.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e049def6fdb3262ea4df0e8d655cbbd1f5366e0b",
+        "sha256": "a78d80302fa7d98d4422d9be656211eaa8b8295cdc9c98da5a7a718402f7475d"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "808ef2f3bd8cdaf9ecb1d3ab5255fd7e8b9ccec2",
+        "sha256": "0f303d726afdd990db57f5c9f6aca88811784c0ff6a817cc60f268385c4829b7"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "bbbcd2c35a9ffb79f278d060dccbcff2ea17adc1",
+        "sha256": "66d4a185543bcb92f862435b53b90292a77a027193dbb09bce8386c836ab239b"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/components/GalleryMessages.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "70b13b5cb97a6e6ca1485f4c87b04fa81ebeca6b",
+        "sha256": "30c92078883af6b58661026c474c2e57cc60eef969b6a4931f59d532e3222c9a"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e593bb57618197e33261351e3aff459c8cc354a5",
+        "sha256": "8730fa3cdbc6bc14400fd988828c0faffacdb962989ce19b25e3bab528357b92"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e593bb57618197e33261351e3aff459c8cc354a5",
+        "sha256": "8730fa3cdbc6bc14400fd988828c0faffacdb962989ce19b25e3bab528357b92"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/settings/PerformanceSettingsScreen.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ca5fcd8a8cd2f3b0fcf594861cbc3792de7b5d0f",
+        "sha256": "d74aa12550734c5fe4be8308a48c82e89027670e29977f4a104496995ff0bd9e"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "243a9e96dd4286d10fd18fb51219e02476177996",
+        "sha256": "5de5dbf549b017cad2200efb929084b7d1f416f5d7674b0a1a2301f993c456e1"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "627c5ea9a8da18a0f1ab297c783a712c05562fd3",
+        "sha256": "15735a03a34b8c046c480737366ab85c989ffb766076a0bdcbb7a10bba9a1f8c"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/settings/SettingsScreen.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "7123e897e89134af41b8795198fa96c5f9dec683",
+        "sha256": "348b81e7251ef3b336d1a1b29ac4a87d98a29bbad180cd761f4bd2a271787814"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ade23356ff21cae116fb5ff3ae756111dc6955a9",
+        "sha256": "dd2f5348394221ae70daff286d58ca59b282d27ea2aa1b1ea5c0a1fb00bf1bad"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "7123e897e89134af41b8795198fa96c5f9dec683",
+        "sha256": "348b81e7251ef3b336d1a1b29ac4a87d98a29bbad180cd761f4bd2a271787814"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/settings/ShortcutManagerScreen.kt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6e35db46c133f243ca4e2c0dae438733aa77daa6",
+        "sha256": "51d01368a9ccda48fcbbd6ecb6e03f876442a219389ea8feae7673e30cf8a705"
+      },
+      "upstream": null
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/SimpleSubsamplingImageView.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e17926e4b0d0ff8524e2b833282a7ff6602c4f7d",
+        "sha256": "dacb2910e71e7e232e9af0aa1f7bc61581c339c8806356f236423e62e26b0080"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "3683bf0ab534a104b3e9b4d15974ba238f76dd82",
+        "sha256": "984dba441311f976637e6a11536f56cf562e7c2bc8a34b78b5ecd1de45b14bb8"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "2074bec5fbaf6cb99e621fcd99c4b3f6fb1fa2d8",
+        "sha256": "3b0475c67fab2c102946694991aa935b030dbc54775a5c2dedfdc4c08426f4a0"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/ViewerLoadMetrics.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "92eae4128ae61b9655546e38f56a27ccd8444e1f",
+        "sha256": "04e2be3be243e102188349c9b8867203d3c6d999216f1e7996ea06f293a2ee0c"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f91e282fdde311c296ffea8c92b88fd68ecd123d",
+        "sha256": "bc16f6e84f108d4307d9ab62425de9543e80f36a34415c6dc3a58989902fb6bc"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ffe63ce9116e477bf218f109f1a08860e241b37b",
+        "sha256": "ba7ff429d207006159f2a95a9837790cce313638056403b0d455d0b723d10dcb"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/ViewerScreen.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "43d1a7eb3d6e05b10cf060634f901e09bcfa6d6b",
+        "sha256": "a496f88e26e56116f1c5535f2f87374cb67c7c95af619416875d36dc076d3a14"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "dc44137b547e1ebabd3be297c830b64ef4d8036b",
+        "sha256": "43b316eb6dc4df3fca9fa7963486eb8e75b6c50ce0b9830620255531da76bf5a"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "0cdf0b9975976814e2dc836126493075b6a8c505",
+        "sha256": "ebdb110340e0c3ad3bad2b54933e0f1395466c4cf556efd6850ce73269a0a36c"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/ZoomableContainer.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ada489b68a7e905c653ed2f99bbb598fb07d2dec",
+        "sha256": "cb627328940c667ff825eedb687edb9c97f46ea8582f251e1387cd23d5da029b"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "4a305414b8daadc69a365b24d2e9b27c8b3c2788",
+        "sha256": "6971e36ebf21ab3948219a07ece012fb2d7967afd39c02918c5b285801ce88b3"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ada489b68a7e905c653ed2f99bbb598fb07d2dec",
+        "sha256": "cb627328940c667ff825eedb687edb9c97f46ea8582f251e1387cd23d5da029b"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/decoders/FastRegionDecoder.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "094468700a65466f3c9891ed41727d33a47acf44",
+        "sha256": "91518d0eb11a6779bf33afdbee8ac20a1480c2d1db0951168d620c9197ecc922"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6ff090d571745b82f8391d04de3a14a0f1f7ca01",
+        "sha256": "2763305008bcc8b4a5ed561041e9fb11273cd99d01c3e74a6c242ff8dd734cea"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "4605409c3e060376d7bbc4c116830821e143cf28",
+        "sha256": "14e0c82baac67f9c896bcc4dabde2158c527bc495c114979b89a8d5aa9db1224"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/viewmodel/PhotosViewModel.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "70f7975538e45b0e1555ecfb6e9eab4983d29407",
+        "sha256": "7e2dfd3567fbd5c617c776ac5f479b7faf43349a33a0e9507b2ec34c24ca7845"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "99c8b9778561e08825764cb33862579bee7f1c7b",
+        "sha256": "671b20400b07e644ff5408e0e84a92a422ab66a925cbbd23aa1aaf60812d3854"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "8bdb01cda0d28199293209af5e34e466459c995e",
+        "sha256": "b7439c7b7b6403dd8893d2a47504d15037e213614ecba54b96dedd58e2eaccc2"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/utils/AppLogger.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a6671e93fea7754c40f451a73c74c0917e647ae3",
+        "sha256": "3cc987e9474c66e3a971856d1cd5c23bd98df7f975757718cf37120882ae4c85"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "65a65da174144e0709f308b502828cd3775c486c",
+        "sha256": "69e5b2feb08befa77313a8f09223e1fd7e412d2d0c1d44066742003f4ab9c302"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a6671e93fea7754c40f451a73c74c0917e647ae3",
+        "sha256": "3cc987e9474c66e3a971856d1cd5c23bd98df7f975757718cf37120882ae4c85"
+      }
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/utils/ShortcutHelper.kt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "8612d1c2d281a5f1d92408d7e22829db2f77bd4d",
+        "sha256": "58d7e98cba34bd0baec2007919f10f64e70a4763a316c9d9acd1687bdbb29066"
+      },
+      "upstream": null
+    },
+    {
+      "path": "app/src/main/res/values-zh-rCN/strings.xml",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a8b7cfd247218ad10fb3f6f34e7e148361c385d5",
+        "sha256": "fcf892e974fdfbd263df8076ebc75fa31b643783656c9bed73db30416d851486"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "98a658295f175fa9f2fad55ebe81d1f0bfe7c0a3",
+        "sha256": "07060901de6e4fe3ec5bbd12ce23ba262005afed56a76a029bfbf71913d8fff5"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6d2c9dbce3722052e9a81fd7f37e10e810bda8cc",
+        "sha256": "5f4078128366f47f20f88005ef163318a848a4945232043aabaefd1a2788ffb6"
+      }
+    },
+    {
+      "path": "app/src/main/res/values/strings.xml",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "1f936c58be101cc515a6e00fefa31e1b33aae6c5",
+        "sha256": "fadb3f3a917e0565bfb9f52ea712117d14a131d62ba7215ae24e21f03d3d2bba"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "3effafadc21880b7b38c52f629cc317faff94aa0",
+        "sha256": "86186480be946fb38ab923c9db62b756d1271852183075aa1779395651ed92ef"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a8b60be577edbf3a550ee1227553b5792641e41b",
+        "sha256": "45625aebd12401ed95bd809eb8c78c76550c3875c1c284539266813500aed5b0"
+      }
+    },
+    {
+      "path": "app/src/test/kotlin/com/pixel/gallery/glide/IndexedPngScreenPreviewTest.kt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e1b89102b8655d60112aef95b05a5ce732b99c55",
+        "sha256": "57d2c8ed4089bd9392319ba01719b654bb347beaedfab7f135c2f85fdd4722af"
+      },
+      "upstream": null
+    },
+    {
+      "path": "archive_apks_isolated/app-arm64-v8a-release.apk",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "938cd3505fe4eb9e0a4e8004ed8926395ff7b15a",
+        "sha256": "a4a4a9a12558ccccfa8c3584d90492100785052b8fa1d937d4ae5b85d20614bb"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "938cd3505fe4eb9e0a4e8004ed8926395ff7b15a",
+        "sha256": "a4a4a9a12558ccccfa8c3584d90492100785052b8fa1d937d4ae5b85d20614bb"
+      }
+    },
+    {
+      "path": "archive_apks_isolated/app-armeabi-v7a-release.apk",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "1378761199bddbecef3592381f87e366d97eba10",
+        "sha256": "4ec01add40a207f449565c8b5c39b58f382c8a34b4ac8055df70470e903f037a"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "1378761199bddbecef3592381f87e366d97eba10",
+        "sha256": "4ec01add40a207f449565c8b5c39b58f382c8a34b4ac8055df70470e903f037a"
+      }
+    },
+    {
+      "path": "archive_apks_isolated/app-universal-release.apk",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "9eb399591f02ae2f48f38967a5394c0405e49e83",
+        "sha256": "f18e2e2dd6db8834b3e1e6d9e6455288ad8b276778a3a828bef452c077bfda92"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "9eb399591f02ae2f48f38967a5394c0405e49e83",
+        "sha256": "f18e2e2dd6db8834b3e1e6d9e6455288ad8b276778a3a828bef452c077bfda92"
+      }
+    },
+    {
+      "path": "archive_apks_isolated/app-x86-release.apk",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "b98d499a5467cf253ffd5c20aed297c44623c1ae",
+        "sha256": "5b07492cc49f97ca32fbbd87678a7db767bb2a75b76348707308b01c00c8a14d"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "b98d499a5467cf253ffd5c20aed297c44623c1ae",
+        "sha256": "5b07492cc49f97ca32fbbd87678a7db767bb2a75b76348707308b01c00c8a14d"
+      }
+    },
+    {
+      "path": "archive_apks_isolated/app-x86_64-release.apk",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "410877b03261408a96caa4a1a25bbfa0f75bce2a",
+        "sha256": "94049bba1e1cb5b716b931c38fb6d892d55aaf2f1719530d43e0ae2ae7eb483d"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "410877b03261408a96caa4a1a25bbfa0f75bce2a",
+        "sha256": "94049bba1e1cb5b716b931c38fb6d892d55aaf2f1719530d43e0ae2ae7eb483d"
+      }
+    },
+    {
+      "path": "archive_apks_isolated/output-metadata.json",
+      "change": "D",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "19e2df0fdb57f4e13a4f1d7abe67998f614472c6",
+        "sha256": "4bb0ef5ead4b1df7677172baad16c855f97beb22e8277124461bc7b4f39dcff8"
+      },
+      "local": null,
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "19e2df0fdb57f4e13a4f1d7abe67998f614472c6",
+        "sha256": "4bb0ef5ead4b1df7677172baad16c855f97beb22e8277124461bc7b4f39dcff8"
+      }
+    },
+    {
+      "path": "build.gradle.kts",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "634ce68a7fad76006fab5dfd56039560bf58ca66",
+        "sha256": "29dc756ce71aa962909ca2a88c83f852742d570e06cbb0bc6d4e24ea02b0972f"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "4d9fbabe00bf0544be9595f7db6e549a69949a39",
+        "sha256": "b11ea742ee90c65a0af5af1ba5ae973c4eed7b73929c2ea5026f8180347a3837"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "634ce68a7fad76006fab5dfd56039560bf58ca66",
+        "sha256": "29dc756ce71aa962909ca2a88c83f852742d570e06cbb0bc6d4e24ea02b0972f"
+      }
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/app-arm64-v8a-release.apk",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f1e7a552f74ffd7cd61d1d0f8c5fd0fed9da8cfa",
+        "sha256": "be3527bb34b2557b6956187c255a55b84c0746689d1ff3c6d254074da8403742"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/app-armeabi-v7a-release.apk",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ae58aeb4e2e107a27304b3f3c0128dc46d779d79",
+        "sha256": "45c819b65946dcf5ae475df78e4e3e77c05402785013e4290c04eee7b4d2eaef"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/app-universal-release.apk",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "23c68f2d8c3328c7caeb074dd9573a1a48737259",
+        "sha256": "fa765cb46efbaea542df4e70e859b071ebe0d5dae217e99874396fc2483df832"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/app-x86-release.apk",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "1bf547d7f2b575977045c2b8542a279cd557cade",
+        "sha256": "789bba701d53da132ba8a0af958a84bb91746476da6e30b8ede33b5d6f2379ce"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/app-x86_64-release.apk",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f01b09216135bd9188875e8105a6b739c58f09db",
+        "sha256": "4cec99434ca7b6e7c8ac2d2276fa9c3f345d40b51004838d4420a67e7e4d9ff3"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/baselineProfiles/0/app-arm64-v8a-release.dm",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e8501eb1677554525c090639cf66e450a6d07444",
+        "sha256": "90348a84afee44869eeee185ddd8966e97e749b540d7427871f640dbdc676dd2"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/baselineProfiles/0/app-armeabi-v7a-release.dm",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e8501eb1677554525c090639cf66e450a6d07444",
+        "sha256": "90348a84afee44869eeee185ddd8966e97e749b540d7427871f640dbdc676dd2"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/baselineProfiles/0/app-universal-release.dm",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e8501eb1677554525c090639cf66e450a6d07444",
+        "sha256": "90348a84afee44869eeee185ddd8966e97e749b540d7427871f640dbdc676dd2"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/baselineProfiles/0/app-x86-release.dm",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e8501eb1677554525c090639cf66e450a6d07444",
+        "sha256": "90348a84afee44869eeee185ddd8966e97e749b540d7427871f640dbdc676dd2"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/baselineProfiles/0/app-x86_64-release.dm",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e8501eb1677554525c090639cf66e450a6d07444",
+        "sha256": "90348a84afee44869eeee185ddd8966e97e749b540d7427871f640dbdc676dd2"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/baselineProfiles/1/app-arm64-v8a-release.dm",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "60e4b86e8b455002f43be1e944c5acbca1d638ac",
+        "sha256": "bb20a52392ac3b9a7ff56656f899b63834da5418ae3d21a1a6f7f3f0c1bd12a1"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/baselineProfiles/1/app-armeabi-v7a-release.dm",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "60e4b86e8b455002f43be1e944c5acbca1d638ac",
+        "sha256": "bb20a52392ac3b9a7ff56656f899b63834da5418ae3d21a1a6f7f3f0c1bd12a1"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/baselineProfiles/1/app-universal-release.dm",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "60e4b86e8b455002f43be1e944c5acbca1d638ac",
+        "sha256": "bb20a52392ac3b9a7ff56656f899b63834da5418ae3d21a1a6f7f3f0c1bd12a1"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/baselineProfiles/1/app-x86-release.dm",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "60e4b86e8b455002f43be1e944c5acbca1d638ac",
+        "sha256": "bb20a52392ac3b9a7ff56656f899b63834da5418ae3d21a1a6f7f3f0c1bd12a1"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/baselineProfiles/1/app-x86_64-release.dm",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "60e4b86e8b455002f43be1e944c5acbca1d638ac",
+        "sha256": "bb20a52392ac3b9a7ff56656f899b63834da5418ae3d21a1a6f7f3f0c1bd12a1"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/2_manual_shortcuts/output-metadata.json",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "8a0a6ea02eacb42a8b8f9cae30c370abaa28ab17",
+        "sha256": "00bd7b32913fa142216ba4b30efd34e67e490d43d7373e54c103aa440f942824"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/3_auto_multitask/app-arm64-v8a-release.apk",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "365ad7d964ba03fda9d7a9047f7c7755362fe842",
+        "sha256": "0dcaac2e9b3aa4b0cb0a25c49cb289159e4fc6d453d9ab167323a1d4bc38a238"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "249ba4f3149922a454fdc56cf79a28275a70ffcd",
+        "sha256": "ecd957669989fa1399285a441184c4764a5a0f7404825bb4e7a2ee5fb22e43d5"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "365ad7d964ba03fda9d7a9047f7c7755362fe842",
+        "sha256": "0dcaac2e9b3aa4b0cb0a25c49cb289159e4fc6d453d9ab167323a1d4bc38a238"
+      }
+    },
+    {
+      "path": "build_apks/3_auto_multitask/app-armeabi-v7a-release.apk",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ca8d50eb8ef186de56b281f72c19de8782e66997",
+        "sha256": "0adbb9990af8c4ba8bc3c8352d8c2ad569890c41f7c0ff485f2b012ee1a3c911"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/3_auto_multitask/app-universal-release.apk",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "fa4923879b5e79c9485ac878720fd47ddc4a08b2",
+        "sha256": "4a58ea27d2c0c847fc5644b9bf249f66b608aa34bb34f6765990782c5ff2f2da"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/3_auto_multitask/app-x86-release.apk",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ee86dc6e4f23635506b7fcfed74a46d47fff6103",
+        "sha256": "defc6e852c2a27ee675b2f9225632d09de212f3151c1884b185813ab3f5b3c68"
+      },
+      "upstream": null
+    },
+    {
+      "path": "build_apks/3_auto_multitask/app-x86_64-release.apk",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "4484cb33ad39aa2c404dd3029238c99ce77fadd8",
+        "sha256": "2f507017bb98930b5e83dafadaf2e22d20beb2261c24e9307f20a74b113bb242"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/SSIV_JPEG_V7_STABILIZATION_PLAN.md",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "efb01a9ab385ccc6a130aff4c7bed34e4e428456",
+        "sha256": "57d6199595aacad0b5d412b92304333db66e2973c6d1495247ec85a2b15b6507"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/decisions.json",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "33c93db93d016dd039fc6434c43de80abfba2105",
+        "sha256": "e517ea9c181bd34c36aed14b875e5fb69c40cf686fe275e469b7bd14a3933e65"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/dedup-device.log",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a9c7332aa9b0182a64b145497504efcc8b83d71b",
+        "sha256": "f92a4393e6b0c3257327181a81158dfb233994ea8c3fbfb0f133a5a554de87a9"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/native/create-shortcut.png",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a674f45810f0f4f7b5a0967ee29c160d1b585950",
+        "sha256": "65138bda595d13eed499c760baf043a08bbeb326831b91224476eab63e184049"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/native/no-duplicates.png",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e4dd63eb2f327a9f99245328964849f799d461e3",
+        "sha256": "e8e455ddca9c5727ced7da2682c5646b41d117f72cdccc2b6bc26ee74578947c"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/native/scan-light.png",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "02df2f56a9e23d0e85fd1168fdf27bc11a01ce35",
+        "sha256": "63a782c829266c7090ca89e15e7dad3090688db75eb60418db4f750097f5d7c9"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/native/settings.png",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "2dab2a5dbb6d63120b2598db8833d1ac63351229",
+        "sha256": "cab4e68a3f5021e21872d04e60a5aa6b275914d826735252e8815e55033d6119"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/native/shortcuts.png",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "0910dac90a9a16bd73d30c1cc9109011009fb607",
+        "sha256": "117287ccf83d45264120a628ed93ec2433c8391d4a3d3c089242e573d1480f52"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/normal-launch.log",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "dfacd55fcdb282027ef8f26ab9ba1824226d1914",
+        "sha256": "b92994a468948a5be9858d91ffa24f71f0d10a524744b29fad1ef5600e524e1a"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/original-inventory.json",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a7922ff2af26a582e8f4705781a8f9cf51e1c7a2",
+        "sha256": "c177667b4ffa55b6ef693a0c5fccbe142b2661e09ba07994c7b36361e0bed39b"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/preservation.md",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a2371f8e5147de6c0165b8e390ebaf660d191097",
+        "sha256": "223f989d00358a66e0270e0cfc5614c24552007dbd13af275758e3e2fbc20c6f"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/settings-device.log",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "2f7b8c0c7293a7e9f7bb8a9902922619727b2cab",
+        "sha256": "5aff4ce6acb6b0a1a82310d84cc4368760b2c4878296815a547262bd370d2d0e"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/shortcut-albums.log",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "34b2d1bf25bca48bc6b366f6b56534e7f28a0ffb",
+        "sha256": "108e74878d3ffcd920f44b9625c75fa4b67921160f08460a930d3963bac828f9"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/shortcut-bin.log",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e2c87d3bb9008bda9a612614699f9eba17b6d211",
+        "sha256": "0d82c51732991d82e09d12b74d49dad3cbca4b49aa992d8adf0d0f1f00f46db5"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs/branch-sync-2026-10-29/verification.md",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f59ac236e264fb8b017fdafdd40c543a9c7822e1",
+        "sha256": "5584642c761f90646e83608ef7c2293f9a6addc3c8196b99fa4b0f74695dd725"
+      },
+      "upstream": null
+    },
+    {
+      "path": "docs_archive",
+      "change": "M",
+      "base": {
+        "mode": "160000",
+        "type": "commit",
+        "object": "4e08988a83e86cc7837c6ec695c3a10f463d8661",
+        "sha256": null
+      },
+      "local": {
+        "mode": "160000",
+        "type": "commit",
+        "object": "74fbdf43d1c1aee992c2963e146375e34f018055",
+        "sha256": null
+      },
+      "upstream": {
+        "mode": "160000",
+        "type": "commit",
+        "object": "4e08988a83e86cc7837c6ec695c3a10f463d8661",
+        "sha256": null
+      }
+    },
+    {
+      "path": "indexed-bmp/build.gradle.kts",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "abe55c93135ef81f172355529308cf4c639a66a4",
+        "sha256": "51c7f89589fdb97e80b1cfca4db5bdf49b10cd564fc7291ac6f28b558ebf5d21"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "037f87920a52f5476ce645ae55e9b86dad5f49a2",
+        "sha256": "e6a04b55eb2a8862e74653f401395a155ba56fcb48e9c7e6dd8614e3ce7232a2"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "abe55c93135ef81f172355529308cf4c639a66a4",
+        "sha256": "51c7f89589fdb97e80b1cfca4db5bdf49b10cd564fc7291ac6f28b558ebf5d21"
+      }
+    },
+    {
+      "path": "indexed-bmp/src/main/cpp/CMakeLists.txt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f1af862ae3e7d6055b40191daa4e537a571d2120",
+        "sha256": "f15071b6feac54839b051e5cded26e8ab694d042b688d1f5dd6f709a975b2c1f"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f1af862ae3e7d6055b40191daa4e537a571d2120",
+        "sha256": "f15071b6feac54839b051e5cded26e8ab694d042b688d1f5dd6f709a975b2c1f"
+      }
+    },
+    {
+      "path": "indexed-heif/build.gradle.kts",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "18f1865fac7dd41947b981018d8fa23f37e64b41",
+        "sha256": "a06cd128988866e51915d8a219e7e2b564c01efad22abb0084fad76e5bf7ee3c"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a0470ff5b5d397b5e6da924fa08dd528006fb773",
+        "sha256": "7167e4e09a4a66b822d11243d2f4d476767a78d535c5a31c75cef2e6b3a3b00c"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "18f1865fac7dd41947b981018d8fa23f37e64b41",
+        "sha256": "a06cd128988866e51915d8a219e7e2b564c01efad22abb0084fad76e5bf7ee3c"
+      }
+    },
+    {
+      "path": "indexed-heif/src/main/cpp/CMakeLists.txt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "fe83412d5606210108081c2611c0d3f3fc5dbd1c",
+        "sha256": "6d806bdbeddf0456594d95977a6a4d529c9e12b3722b1010eb46b4f4a23b6836"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "fe83412d5606210108081c2611c0d3f3fc5dbd1c",
+        "sha256": "6d806bdbeddf0456594d95977a6a4d529c9e12b3722b1010eb46b4f4a23b6836"
+      }
+    },
+    {
+      "path": "indexed-heif/src/main/cpp/indexed_heif_jni.cpp",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "0d73925b7265b1b35a9fdbfea0e4738383441cb6",
+        "sha256": "1f200f0545a6275fa4f4cb293030a62b3415662ccad85dc5c8fed8dc2acde10c"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "468ac7f093cf7b85deddf11d398acf3426b59fd2",
+        "sha256": "bc8df8c5e4133496ae5329eeeedd9e820f8db85d3d9e6c64761bdb3aae14e1c5"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "0d73925b7265b1b35a9fdbfea0e4738383441cb6",
+        "sha256": "1f200f0545a6275fa4f4cb293030a62b3415662ccad85dc5c8fed8dc2acde10c"
+      }
+    },
+    {
+      "path": "indexed-jpeg/DESIGN.md",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "1bbf3f6e0879c692196bab5df4ecdbce4766360d",
+        "sha256": "da2303b7322d831297f851fb0ba93aac9f7aa7e8d4b5842e9361666b071fe9ba"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "b5c37ecab35fb89780bbde94997ffcf8c4c4358a",
+        "sha256": "1c03d5fd3a084a9d32c3ccc4c3ed170935cce0ffa1cce8db33f677b1437e9bd5"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "1bbf3f6e0879c692196bab5df4ecdbce4766360d",
+        "sha256": "da2303b7322d831297f851fb0ba93aac9f7aa7e8d4b5842e9361666b071fe9ba"
+      }
+    },
+    {
+      "path": "indexed-jpeg/build.gradle.kts",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "c0f9f5fc52f70986208193e88b3a997621b32f4f",
+        "sha256": "ed7bbd1809cf4afa59215dab5876e0c30d347d414143c736caa7df25117cb525"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "d1735fc8c073ef3242634868dd7c110f1d2c72dc",
+        "sha256": "aa1b14577aaceaaa4742f3a37583257383bcf87bbdc38bfff05767f5d522e6d9"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "c0f9f5fc52f70986208193e88b3a997621b32f4f",
+        "sha256": "ed7bbd1809cf4afa59215dab5876e0c30d347d414143c736caa7df25117cb525"
+      }
+    },
+    {
+      "path": "indexed-jpeg/src/androidTest/kotlin/io/github/indexedjpeg/IndexedJpegStoreInstrumentedTest.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "955bc0c38a75b1d4c1a3886572df014b67fa9b94",
+        "sha256": "37310d8bf0d533d2b55c6bdffd7d90e4ad6d1ecdfa94ef70f5454142ad50b422"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "b4af65931b8ed16ae63d2cfdf9d226f6c366fd0a",
+        "sha256": "58392ec088fd58a85110bc1691954edbb3dcf1b5120551ac62531e0b820fe580"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "955bc0c38a75b1d4c1a3886572df014b67fa9b94",
+        "sha256": "37310d8bf0d533d2b55c6bdffd7d90e4ad6d1ecdfa94ef70f5454142ad50b422"
+      }
+    },
+    {
+      "path": "indexed-jpeg/src/main/cpp/CMakeLists.txt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "5436735ea52954fe6d931801a7105a50efba890e",
+        "sha256": "43bf5713a1d2c6396ed76fbe982d28b60de46210631676868b81790f335a6532"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "7d54e89f76f9b8941c667abdbae6d4c0c9d91009",
+        "sha256": "03d1f275bf63756c783b97ec38f867ad36b74ce181fdecc92e88904a5e66dc0b"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "5436735ea52954fe6d931801a7105a50efba890e",
+        "sha256": "43bf5713a1d2c6396ed76fbe982d28b60de46210631676868b81790f335a6532"
+      }
+    },
+    {
+      "path": "indexed-jpeg/src/main/cpp/indexed_jpeg_jni.cpp",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "7b53d301b1a91bbb547d80972ecbb756bd01e1ab",
+        "sha256": "fd576b9f5262c9f46c033151bc047e9c1a47af7c9eb185bcc56557df64469c9b"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "9bbcb5545ffd5bca2002459f44e6f83e58082937",
+        "sha256": "246e1652180aef285465a95c7c1963e7b6feecbcea48c74a8bc822e67e589e2c"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "7b53d301b1a91bbb547d80972ecbb756bd01e1ab",
+        "sha256": "fd576b9f5262c9f46c033151bc047e9c1a47af7c9eb185bcc56557df64469c9b"
+      }
+    },
+    {
+      "path": "indexed-jpeg/src/main/cpp/indexed_jpeg_simd.cpp",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f4e944761786165352bf1a39fa7bf1d0fcda3cee",
+        "sha256": "772a28537e6f55599bbd651507d41c6c40569c94f493804213af791249689b1b"
+      },
+      "upstream": null
+    },
+    {
+      "path": "indexed-jpeg/src/main/cpp/indexed_jpeg_simd.h",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "11b8cea3a249cba2c3f2419baa728e55d141280c",
+        "sha256": "b8a2f05629963dd9bb0a97f8971a03a10d4febe7c042e29c4779dc9e70dcdb8d"
+      },
+      "upstream": null
+    },
+    {
+      "path": "indexed-jpeg/src/main/cpp/vendor/libjpeg-turbo-3.2.0.README.md",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "c8982d2d656d6f9b7dd6cb131ce5cf93553fceb1",
+        "sha256": "5d3bb113d00b1f84466607d289e3e741370abe3ec5e8879c415b4a10dde5e967"
+      },
+      "upstream": null
+    },
+    {
+      "path": "indexed-jpeg/src/main/cpp/vendor/libjpeg-turbo-3.2.0.tar.gz",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "66418935b34f92d3bdd736a38b6029e2507c981c",
+        "sha256": "f1b91499f5d6eef3c49f63f19554cef2ea91949adcc0efb6ce525032e0bbffa9"
+      },
+      "upstream": null
+    },
+    {
+      "path": "indexed-jpeg/src/main/kotlin/io/github/indexedjpeg/IndexedJpegPyramidPlanner.kt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "2640fc81da17122e93c7a45cc059ba9080316671",
+        "sha256": "0c2630e2e2cb727e8e96801840e9b5ea33565f7ccad0cd6f1b6137e7d2d62bc4"
+      },
+      "upstream": null
+    },
+    {
+      "path": "indexed-jpeg/src/main/kotlin/io/github/indexedjpeg/IndexedJpegStore.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e3c27b3ea9224f146151056b68e86c3b5f11fee2",
+        "sha256": "e8f3047803e1b51bb48ac303217e2137d712bd7acb19ab35e5206e2ea67eec3c"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "8e456dc931e9b4f09808efd6721ed05922aea0e0",
+        "sha256": "7b5a3d4f4e2ff6dc3d0d731c24098c80dbf19eb9a4c8ae0c31256a5616b666ea"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e3c27b3ea9224f146151056b68e86c3b5f11fee2",
+        "sha256": "e8f3047803e1b51bb48ac303217e2137d712bd7acb19ab35e5206e2ea67eec3c"
+      }
+    },
+    {
+      "path": "indexed-jpeg/src/test/kotlin/io/github/indexedjpeg/IndexedJpegPyramidPlannerTest.kt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "df77fba902098a2f6e7c601449f49cbc75982dd0",
+        "sha256": "7763c7ea9e38fa5c815901e7b09fa3deb4850617fd1a303e5fbed0557282796f"
+      },
+      "upstream": null
+    },
+    {
+      "path": "indexed-jxl/build.gradle.kts",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e781db9479745cf327e07395caab36b043f6bd90",
+        "sha256": "955eea73ec1f44be7bcea613cf903125528fd002e49ffff0d5373a350fb380b0"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "dc940b981367309c3f65ccd9129ee91af5b3504c",
+        "sha256": "acca98285cdff5cf459b5af4b6aaf0ccffd7c07ab84b273772a25a2c028ad995"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e781db9479745cf327e07395caab36b043f6bd90",
+        "sha256": "955eea73ec1f44be7bcea613cf903125528fd002e49ffff0d5373a350fb380b0"
+      }
+    },
+    {
+      "path": "indexed-jxl/src/main/cpp/CMakeLists.txt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "7df5dde8113eddc0b58daba51a1fa577ed8fb6d7",
+        "sha256": "c922214aed47fcbacb141ce423fd0c9b5ad7e73c2e4d6bcc5c06e0fcaa7df149"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "7df5dde8113eddc0b58daba51a1fa577ed8fb6d7",
+        "sha256": "c922214aed47fcbacb141ce423fd0c9b5ad7e73c2e4d6bcc5c06e0fcaa7df149"
+      }
+    },
+    {
+      "path": "indexed-jxl/src/main/cpp/indexed_jxl_jni.cpp",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a55a1e84b0d8d81d9fd15ad3fa81687d43ec84cb",
+        "sha256": "0f9ad3a96562035836082300da5f590f5407047d162268e00adb5797b092f5f6"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "2e218a1319ed4568ee7172ac51aff1716d8a95da",
+        "sha256": "037866ef77ab678d8d72de9a63c6329734cd5705277231e4abc8681d9a661b6d"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a55a1e84b0d8d81d9fd15ad3fa81687d43ec84cb",
+        "sha256": "0f9ad3a96562035836082300da5f590f5407047d162268e00adb5797b092f5f6"
+      }
+    },
+    {
+      "path": "indexed-jxl/src/main/cpp/vendor/libjxl/CMakeLists.txt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "8e219b6b8dd19ac16c4930373b063ddaedeeb7c0",
+        "sha256": "d088ac6c3d65eb8932dff14ce9dba6e9254ab9a4d2e1713d5d3f22e18bcdacbc"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "8e219b6b8dd19ac16c4930373b063ddaedeeb7c0",
+        "sha256": "d088ac6c3d65eb8932dff14ce9dba6e9254ab9a4d2e1713d5d3f22e18bcdacbc"
+      }
+    },
+    {
+      "path": "indexed-jxl/src/main/cpp/vendor/libjxl/lib/CMakeLists.txt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f80cbfb6c4bef9fda84a0235c49a8f2620c34747",
+        "sha256": "ea6de8b452bd744b8a2d644251c3b4feb6424261e44c61fcf1beb1806f1f1ff0"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f80cbfb6c4bef9fda84a0235c49a8f2620c34747",
+        "sha256": "ea6de8b452bd744b8a2d644251c3b4feb6424261e44c61fcf1beb1806f1f1ff0"
+      }
+    },
+    {
+      "path": "indexed-jxl/src/main/cpp/vendor/libjxl/third_party/CMakeLists.txt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "3d06659f1a010d2ed8673f6d4b97f69ce045f876",
+        "sha256": "139a10292975c6eb8dfb82c9e530d144ea29334b2e3c4a854f77ce2d5a0b01c1"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "3d06659f1a010d2ed8673f6d4b97f69ce045f876",
+        "sha256": "139a10292975c6eb8dfb82c9e530d144ea29334b2e3c4a854f77ce2d5a0b01c1"
+      }
+    },
+    {
+      "path": "indexed-jxl/src/main/cpp/vendor/libjxl/third_party/brotli/CMakeLists.txt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "9e4cf40830efd1c46eb5803e010d52561e2e1814",
+        "sha256": "8b457fa246116559a5d6696117fdb1223fa7fd39fc7ccad3a20dcd3e35278bcf"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "8d8ddc166b730dc677e361d59c7466b98ffec408",
+        "sha256": "6d85161e117d6efb78bc0aab368a0fdab727377306aac692f02aecc421bbabda"
+      }
+    },
+    {
+      "path": "indexed-jxl/src/main/cpp/vendor/libjxl/third_party/highway/CMakeLists.txt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ea8b330c0d7b0567d56cdc2a999838c9504d513f",
+        "sha256": "99d47f7cdc6b98ca9458f1dbdc182f9338afaeee2e3b1f39e2955c98e7ce4532"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "ea8b330c0d7b0567d56cdc2a999838c9504d513f",
+        "sha256": "99d47f7cdc6b98ca9458f1dbdc182f9338afaeee2e3b1f39e2955c98e7ce4532"
+      }
+    },
+    {
+      "path": "indexed-png/DESIGN.md",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e2fa06b67a22524031e2dda5c051e01784e00596",
+        "sha256": "11c527a6b701e9606824de74faa422d2544e4da24ea9f91be6fd8ce966b2328c"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "c1bf8354a53de8237b9a563331db91ef208beefa",
+        "sha256": "94f20fbab6489dcff323a5a1bbe2db8c2ba698397181494ec00ecaee70a7f677"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e2fa06b67a22524031e2dda5c051e01784e00596",
+        "sha256": "11c527a6b701e9606824de74faa422d2544e4da24ea9f91be6fd8ce966b2328c"
+      }
+    },
+    {
+      "path": "indexed-png/build.gradle.kts",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "d2c336ea2a2382b8f5a8c74c3b747c8c375f4586",
+        "sha256": "6d142a992f2b666c7fa40b82b1cf0b21018ac268be8bb6573e8b221ace4283e6"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "b10944dfc157f297d8235ab905be115f6ac8ad90",
+        "sha256": "e560af531e75c6bc47c0e81c349ed758b47944ab07e62865aa903f4de871342c"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "d2c336ea2a2382b8f5a8c74c3b747c8c375f4586",
+        "sha256": "6d142a992f2b666c7fa40b82b1cf0b21018ac268be8bb6573e8b221ace4283e6"
+      }
+    },
+    {
+      "path": "indexed-png/src/androidTest/kotlin/io/github/indexedpng/IndexedPngStoreInstrumentedTest.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "67f601a684e02e9550449a7314ae62e3d0941956",
+        "sha256": "f1cd99ad0764497dc1131ced768eac96b26a7123fb4470b74490fe36376044c0"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "85b4edf812d6bbe981b33ebe25efda2e50acdfbe",
+        "sha256": "da2aab3d1ca98a7ef6521e4f7d896bd5b46ac81b688bbc5c40b6714781918a58"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "67f601a684e02e9550449a7314ae62e3d0941956",
+        "sha256": "f1cd99ad0764497dc1131ced768eac96b26a7123fb4470b74490fe36376044c0"
+      }
+    },
+    {
+      "path": "indexed-png/src/main/cpp/indexed_png_jni.cpp",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "de6dce7d39bd7524925056a135902c5593606ff8",
+        "sha256": "3445abab00ba087db1261cb80da590b1e2ff756330ec9bbfed27d36ccc342740"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "dc2dd33679b9974d64cda8452008f76ca54c3320",
+        "sha256": "bc303d9c9b7824647ab126486d0bbd60b70b0595d506571b545ee31ada7b522e"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "de6dce7d39bd7524925056a135902c5593606ff8",
+        "sha256": "3445abab00ba087db1261cb80da590b1e2ff756330ec9bbfed27d36ccc342740"
+      }
+    },
+    {
+      "path": "indexed-png/src/main/kotlin/io/github/indexedpng/IndexedPngSourcePolicy.kt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "25bb7af4eef37061a4bcdaf5d4704e3fb29f620a",
+        "sha256": "7c7f6f6cbb61cee95636a79cf866cab5fbb1a2210991407b55278190afd2b313"
+      },
+      "upstream": null
+    },
+    {
+      "path": "indexed-png/src/main/kotlin/io/github/indexedpng/IndexedPngStore.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "3084505bc9bfc6ab25a56302f36785766cfb7311",
+        "sha256": "6242b79adce729d380f42c2475dceaca05e67a087540dde4e1bf1c68738d1027"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "86440ae1c633fbedc5b98492cfa5ab1f58b0242e",
+        "sha256": "05dad5a623794f64afc4ba99ed80f628ae6f7ae2cebd9a2a9909ecdcd6c35421"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "3084505bc9bfc6ab25a56302f36785766cfb7311",
+        "sha256": "6242b79adce729d380f42c2475dceaca05e67a087540dde4e1bf1c68738d1027"
+      }
+    },
+    {
+      "path": "indexed-raw/build.gradle.kts",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "dcf32fbf556578b16ed155f5364da4b6b1ae298e",
+        "sha256": "4b1016d25360175827d2e67da5e5d0ed4096d18ba7cefeaef3b06e5d345e661d"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f33f36312f0eafcc144f18dd75193822eb5cc0bf",
+        "sha256": "4a1c33e87cfb64dbf3edea1bec076fcce11e18c81b7e8333108d5ade40b0dc32"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "dcf32fbf556578b16ed155f5364da4b6b1ae298e",
+        "sha256": "4b1016d25360175827d2e67da5e5d0ed4096d18ba7cefeaef3b06e5d345e661d"
+      }
+    },
+    {
+      "path": "indexed-raw/src/main/cpp/CMakeLists.txt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f5791be47c963e3e490a03323d91190d75f8507b",
+        "sha256": "21ad029820e1669aafee394d47b1f44fce91989c8e67e75dce7cf99d005e9333"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "f5791be47c963e3e490a03323d91190d75f8507b",
+        "sha256": "21ad029820e1669aafee394d47b1f44fce91989c8e67e75dce7cf99d005e9333"
+      }
+    },
+    {
+      "path": "indexed-raw/src/main/cpp/indexed_raw_jni.cpp",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "9a44fc29234fa446edde212013863e6602db97e4",
+        "sha256": "a2363193a570ed7df7433912a08810534f32a0ed56f55560dcd1c490a20ba404"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "41e565efb26894bf2b206bdc644e20943cd3d939",
+        "sha256": "c6f7a90d32fcb06368b2876ab8faa2ccd4d6085cbc37e1d33e7e60f8a03b5005"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "9a44fc29234fa446edde212013863e6602db97e4",
+        "sha256": "a2363193a570ed7df7433912a08810534f32a0ed56f55560dcd1c490a20ba404"
+      }
+    },
+    {
+      "path": "indexed-tiff/build.gradle.kts",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "8848172006d50b5d0627cb3f1084e9ae95863408",
+        "sha256": "da5644d1e195aaa537cb6db1c6ba3ed67b0527edb9c4273d0444ffc6723ee535"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "6be6e5e1878a89efb300d485cc5a9f560731ca5a",
+        "sha256": "c667118393c39fc5c271e89b9d17d2dbf7d843fe79e063795f8fb2c19ef36f12"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "8848172006d50b5d0627cb3f1084e9ae95863408",
+        "sha256": "da5644d1e195aaa537cb6db1c6ba3ed67b0527edb9c4273d0444ffc6723ee535"
+      }
+    },
+    {
+      "path": "indexed-tiff/src/main/cpp/CMakeLists.txt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "4d8b10170443d6e6df4e8d07325846c77bcdc3a7",
+        "sha256": "b852a07392da168389be8848563893d847036a3fc0f10b3708c37f54cf4cffe8"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "4d8b10170443d6e6df4e8d07325846c77bcdc3a7",
+        "sha256": "b852a07392da168389be8848563893d847036a3fc0f10b3708c37f54cf4cffe8"
+      }
+    },
+    {
+      "path": "indexed-webp/build.gradle.kts",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "c3e441582b348c700282481cfa09f78ad16c4e3e",
+        "sha256": "1d2f9c827b50247c3a13214fd8812f686f711c4a90b1970807f364b6fc1c0630"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "eaa0f13e8948b7fb4aadba0e5e61126f4d73e4d4",
+        "sha256": "05c90ef060ea0cd6041ca64a61ee546acf6eb02ee5c83bb5eb0729faace24112"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "c3e441582b348c700282481cfa09f78ad16c4e3e",
+        "sha256": "1d2f9c827b50247c3a13214fd8812f686f711c4a90b1970807f364b6fc1c0630"
+      }
+    },
+    {
+      "path": "indexed-webp/src/main/cpp/CMakeLists.txt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "935dd30e7070dcd8114a62218c0b6eed95bffdf3",
+        "sha256": "52a278fc2797683320b9e74e86ff009160919ba05f0b2654051796457fefda5c"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "935dd30e7070dcd8114a62218c0b6eed95bffdf3",
+        "sha256": "52a278fc2797683320b9e74e86ff009160919ba05f0b2654051796457fefda5c"
+      }
+    },
+    {
+      "path": "indexed-webp/src/main/cpp/indexed_webp_jni.cpp",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "414361fabf38f2f35748aa1ba7f147a0e936f317",
+        "sha256": "7fb320a6a446e88c8fbb20c00240d77e105be6f4f90c0fef94352f65c03043ba"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "e2480c483a2e83ad42be5008032e3db24a77de21",
+        "sha256": "9ab7b38a9fe4119ced9ffc558df3a63669ce6ca540278a15c60f32ed9a798ddc"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "414361fabf38f2f35748aa1ba7f147a0e936f317",
+        "sha256": "7fb320a6a446e88c8fbb20c00240d77e105be6f4f90c0fef94352f65c03043ba"
+      }
+    },
+    {
+      "path": "third_party/ssiv-pixel/README.md",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "d60a67b15597d7a8bcf76c3f370fb9d5d8c8bf0b",
+        "sha256": "717776301b98a97f8abeded04628cfb89382c57b80d37d3bc002bafcce735c05"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "43bc4cef973c727205855baac22dd5025b37981b",
+        "sha256": "1e3e137f3bc4d47fb7c18b013eb5b68659651bed3eaac90b3c99924c12648fc2"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "d60a67b15597d7a8bcf76c3f370fb9d5d8c8bf0b",
+        "sha256": "717776301b98a97f8abeded04628cfb89382c57b80d37d3bc002bafcce735c05"
+      }
+    },
+    {
+      "path": "third_party/ssiv-pixel/build.gradle.kts",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "45c7ab48a61adbaae62ea9e7ad0eb366bc961350",
+        "sha256": "7520dbfd5b974a80ff0a4ed3e09e42d2498c3f8adfb6c6cbd5d96b4574997f90"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "15e26726a6031f39b052cc88941015accd07ea78",
+        "sha256": "ea32d3c10ca8805fa1b6dce9f21f1bec539b995d4e8174f0984e31f9f57586e7"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "45c7ab48a61adbaae62ea9e7ad0eb366bc961350",
+        "sha256": "7520dbfd5b974a80ff0a4ed3e09e42d2498c3f8adfb6c6cbd5d96b4574997f90"
+      }
+    },
+    {
+      "path": "third_party/ssiv-pixel/src/main/kotlin/com/davemorrissey/labs/subscaleview/ImageRegionDecoder.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "7c65d21141a3e2aa8df39bd30033739714c7518f",
+        "sha256": "95bb64550a52e157799d460c463284854689cb0880987c2e942f6d3df6a5b79c"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "4d76cf10ac27938635c6f468df87a205158925ed",
+        "sha256": "af06a8b23b2cce3b70afb7cb67eb20e00d474e5e9ce815e00103538f83d8722e"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "7c65d21141a3e2aa8df39bd30033739714c7518f",
+        "sha256": "95bb64550a52e157799d460c463284854689cb0880987c2e942f6d3df6a5b79c"
+      }
+    },
+    {
+      "path": "third_party/ssiv-pixel/src/main/kotlin/com/davemorrissey/labs/subscaleview/SubsamplingScaleImageView.kt",
+      "change": "M",
+      "base": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "078138efe88dd5dbff19be31fc8d26194862a33c",
+        "sha256": "0a6dd3c41cddba97dee6bb902c7d963b41416929df5fbab426bd4465c4d4b887"
+      },
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "4392e2c516b1e4e2a47d3990445c77b4b6ec2730",
+        "sha256": "56a4529d8cfa1baed6eb69578bbd73c006cf8a87428818af28bfe3afe935b8d8"
+      },
+      "upstream": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "89a74032dd22ed21340ce8408db1ba9cbff232a4",
+        "sha256": "2cf3217bc6ccf226a0dfc615d27f9d48adb2b244ae9a050aeb4409161798b924"
+      }
+    },
+    {
+      "path": "third_party/ssiv-pixel/src/test/kotlin/com/davemorrissey/labs/subscaleview/StoredSampleSelectionTest.kt",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "09ff9d77b32e7e2b2660cf80d1e3b8ceb4e9753e",
+        "sha256": "69cf9cc64af21579e9003aa2d78e49f206465d46473e4a4633850af6aac0286d"
+      },
+      "upstream": null
+    },
+    {
+      "path": "tools/adb-viewer-log.ps1",
+      "change": "A",
+      "base": null,
+      "local": {
+        "mode": "100644",
+        "type": "blob",
+        "object": "a8d5912b2f19197e2943fcec56f0890442583091",
+        "sha256": "c39e2e958e1467f63effe7e22eb5b28ab74e8f593a7e8296865d32ea45592194"
+      },
+      "upstream": null
+    }
+  ],
+  "local_commits": [
+    {
+      "commit": "4a414615e873092e440ffcb9d50fc440716ad919",
+      "subject": "fix: remove toast outline"
+    },
+    {
+      "commit": "28961f44e54f3cde8b9dd916cf4b0279689111ed",
+      "subject": "feat: sync 4.3.5.9 and restore independent desktop shortcuts"
+    },
+    {
+      "commit": "13ebb461fcc2561211c20dc8c3c00c19ce502918",
+      "subject": "chore(release): bump shortcuts to 4.3.3.3"
+    },
+    {
+      "commit": "37cad072ad4288ec04156e5bf63bb2479b89c71f",
+      "subject": "perf(viewer): batch direct JPEG source tiles"
+    },
+    {
+      "commit": "ab54fad88a2c3a2020d98076fe3a6a169b70247e",
+      "subject": "Optimize JPEG pyramid sampling and cold viewport waves"
+    },
+    {
+      "commit": "f0858c2b3bd80a5a49af869a46438bd9da687a62",
+      "subject": "perf(viewer): lower JPEG tile cost and retain full metrics"
+    },
+    {
+      "commit": "ec8659747b158b81397def0bdc5290ae6e4e31c9",
+      "subject": "test(viewer): remove cold benchmark self-noise"
+    },
+    {
+      "commit": "8cc9324a495c3f28a67f4421c3b5ccfcc12fe650",
+      "subject": "fix(test): make cold benchmark reproducible"
+    },
+    {
+      "commit": "9d29d7cf521e945a3951f5bded1a57847964ad56",
+      "subject": "test(viewer): add verified zero-cache benchmark mode"
+    },
+    {
+      "commit": "f25ec6968f6e86679c12d99df079f38b9b23c755",
+      "subject": "perf(index): compact and align PNG pyramid tiles"
+    },
+    {
+      "commit": "ca3f110b937d4ce3cf644576c48c334b71790558",
+      "subject": "fix(settings): unify page background"
+    },
+    {
+      "commit": "02b393b27585f9c1d6041fc1a89681a4f5bbad05",
+      "subject": "perf(index): SIMD-decode JPEG pyramid tiles"
+    },
+    {
+      "commit": "5832f0e6487e1a544c8b71c5241787948cd50f77",
+      "subject": "perf(index): decode JPEG pyramid tiles in native code"
+    },
+    {
+      "commit": "a09f7965b0dee51229b2857c0c654480bfcbe8a3",
+      "subject": "fix(android): support 16kb native page size"
+    },
+    {
+      "commit": "4258ad1a207f4cc8d2ebc24c0e060f7527bc1137",
+      "subject": "docs(viewer): record JPEG v7 stabilization results"
+    },
+    {
+      "commit": "c2a93b6f1eec17fb34025deeda351cb6046fc719",
+      "subject": "test(index): cover compatibility and file lifecycle"
+    },
+    {
+      "commit": "92bd4ba20caa08a027d58e5f7f6d5156a3b74d4f",
+      "subject": "fix(index): area-filter high JPEG pyramid levels"
+    },
+    {
+      "commit": "8b6dce7680ffaca08ca79f9472e803b4b52bbf34",
+      "subject": "perf(index): return aligned JPEG tiles directly"
+    },
+    {
+      "commit": "74702a7f6b0694f7acc3a08dc152312f63c349f2",
+      "subject": "fix(viewer): refresh live JPEG index capabilities"
+    },
+    {
+      "commit": "3feabefde0fb18278274d6602eab116171456efc",
+      "subject": "fix(index): validate and publish JPEG indexes safely"
+    },
+    {
+      "commit": "c30a8a09d6870003acf4073eedd6af353e429e6f",
+      "subject": "docs(viewer): record SSIV JPEG v7 stabilization plan"
+    },
+    {
+      "commit": "add3687251655911b0c4f4f36ac6bfe7037aeb92",
+      "subject": "perf(index): store JPEG pyramid as addressable tiles"
+    },
+    {
+      "commit": "dd17915dd0fd96e3684113b7ec1340b3cea0d2a9",
+      "subject": "perf(index): add JPEG pyramid and bound SSIV tiles"
+    },
+    {
+      "commit": "0876aaf6845e1e8d6825e9eb8cd28fbcc99cdf03",
+      "subject": "checkpoint(index): finish PNG policy and park JPEG overview"
+    },
+    {
+      "commit": "9759ffa2dee150bef91d99179868b392bb0e0e8b",
+      "subject": "fix(viewer): limit swipe work and preserve overflow menu"
+    },
+    {
+      "commit": "261cbd8e928d8a589c16838b95ee5c8d1a6a5f69",
+      "subject": "perf(index): reuse persistent pyramids in SSIV"
+    },
+    {
+      "commit": "248ad8a705b4bd594991ed7f4dc7f47ba7a39406",
+      "subject": "perf(ssiv-lite): reduce overlapping viewer decode work"
+    },
+    {
+      "commit": "2496d14a8dc12c8fd04fe9468f88a6835d1d53a9",
+      "subject": "perf(ssiv-lite): avoid overlapping viewer decode work"
+    },
+    {
+      "commit": "461e8faf0eeee214957bda94b3dcff5e2527e092",
+      "subject": "perf(ssiv-lite): bound compact tile batches"
+    },
+    {
+      "commit": "8c4106d3ca83714ecdf6be7b650f3a87306ed7eb",
+      "subject": "perf(ssiv-lite): compact visible tile decode waves"
+    },
+    {
+      "commit": "8d5dc1c8930471665f2c3ca0b53e98eb24ca248d",
+      "subject": "fix(ssiv-lite): reuse tile render nodes during transforms"
+    },
+    {
+      "commit": "2bbc106cdde131b95ff3e387e43075ddcec7b698",
+      "subject": "build(test): add isolated ssiv lite APK package"
+    },
+    {
+      "commit": "66561251b5935088ec264722947527bff58935b7",
+      "subject": "experiment(viewer): simplify ssiv tile rendering"
+    },
+    {
+      "commit": "330f883989f937743939cf80625e2173c30fe449",
+      "subject": "fix(index): migrate and clean persistent image indexes"
+    },
+    {
+      "commit": "dce4680891827a4164fbcddc1696b048cf0d5eb7",
+      "subject": "fix(viewer): load source tiles beyond preview resolution"
+    },
+    {
+      "commit": "ddc79663e5755041ed6f0b5851a7bb05e754dc66",
+      "subject": "sync: bring feature 3 common updates to 4.3.3.1"
+    },
+    {
+      "commit": "bac3bd0e43d1a75e227f460f7e913b578472c65e",
+      "subject": "fix: defer image format detection until indexing"
+    },
+    {
+      "commit": "dfa35f21ee2c93816d31eb9f5551a070342ad9e6",
+      "subject": "fix: route indexes by detected image format"
+    },
+    {
+      "commit": "f54dc3a7759e816ccba872f169135d1e89576827",
+      "subject": "merge: sync feature 3 release 4.3.2.3 to branch 2"
+    },
+    {
+      "commit": "e1e97a422740a63fbde7384e547cd779d391ace2",
+      "subject": "fix(build): restore release flag on branch 2"
+    },
+    {
+      "commit": "ef70b9bd80e6623386860364622f657894cb627a",
+      "subject": "merge: sync feature 3 release 4.3.2.1 to branch 2"
+    },
+    {
+      "commit": "161e25152cb05567f6defbe29fce2cb4b21d88be",
+      "subject": "merge: sync indexed viewer 4.3.1.5 to branch 2"
+    },
+    {
+      "commit": "c2cae26920c9052c337577c0ea437c36b2cc7ed7",
+      "subject": "merge: sync recent feature 3 updates to branch 2"
+    },
+    {
+      "commit": "4cb8b6473f1a354d76e686ee36b3bf02a707e51b",
+      "subject": "fix(viewer): smooth preview and tile handoff"
+    },
+    {
+      "commit": "aeee881cee0d160d512425fbf322f0652361c623",
+      "subject": "fix(viewer): sync deferred zoom handoff fixes"
+    },
+    {
+      "commit": "d05a4bc7f7eb2ebe3c2edbc0375307bc188ec6e4",
+      "subject": "merge: sync compressed viewer mainline to branch 2"
+    },
+    {
+      "commit": "757a9b3087ed4d3c3c7f0fe1039c9d689f0c35c0",
+      "subject": "build: update branch 2 release APKs in archive"
+    },
+    {
+      "commit": "7cdbb196f67782979b4028971ab548294287d215",
+      "subject": "fix(viewer): sync silent automatic fallback to native VideoView and bump version to 4.2.12-multi-entry"
+    },
+    {
+      "commit": "2aec1954d8d54bf20a95e8d1ee65076bc3bf7436",
+      "subject": "chore: bump version to 4.2.11-multi-entry"
+    },
+    {
+      "commit": "edabff9dd4d96b665eae0ced008bee1900dd420d",
+      "subject": "feat: sync branch 10 video controls decoupling and adaptive zoom fixes to branch 2"
+    },
+    {
+      "commit": "eb65d97c362b184700e0ecae62c7506f19ff5463",
+      "subject": "perf: set versionName to 4.2.10 and comment out System.gc() in PixelGalleryApp.kt on branch 2"
+    },
+    {
+      "commit": "51cdcd2fa9f90c2a00b2a49a6473df4575a38537",
+      "subject": "perf: sync performance optimizations and Glide module from branch 8"
+    },
+    {
+      "commit": "57be9d82b2011e589a497a1ed66a811850a22726",
+      "subject": "fix: resolve Samsung video swipe issue by making PlayerView touch-transparent"
+    },
+    {
+      "commit": "7ac4c18d69cba623bb4bcb565360f7a39a4e8ad8",
+      "subject": "build: compile and archive release APKs for branch 2"
+    },
+    {
+      "commit": "299298585f90239d07e20705ff054e508a1e686c",
+      "subject": "fix: make video player zoomable and support swiping between items by using Telephoto modifier"
+    },
+    {
+      "commit": "348b75ee28f0d1cb5ec5035537b5a7c4939c3f6a",
+      "subject": "fix: completely remove physical existence check from syncWithMediaStore to prevent CursorWindow crash and run only on startup"
+    },
+    {
+      "commit": "7a7710f2db9e36121d5e8deafa634304fae23e77",
+      "subject": "fix: apply CursorWindow and telephoto fixes for branch 3 and rebuild release APKs"
+    },
+    {
+      "commit": "6d5a1565f4de29c3d2886a77aaef2ce0fe0cacbc",
+      "subject": "fix: replace heavy getAllMediaEntries with lightweight MediaPath projection to prevent CursorWindow NO_MEMORY crash; throttle physical file check to 10min interval and run async"
+    },
+    {
+      "commit": "b2015c0245ca86776e4b00f24b6c72162f22d0a6",
+      "subject": "fix: resolve canvas too large drawing crash and implement crash recovery on Branch 2"
+    },
+    {
+      "commit": "b8310d854766d2c355094182add754ef53e3076b",
+      "subject": "fix: resolve detail page crash on image zoom, decouple album scroll states, and add detailed AppLogger logs for adb troubleshooting"
+    },
+    {
+      "commit": "79ab0e728abaac95cce12a53a15e37e636323272",
+      "subject": "fix: resolve detail page crash for extra-long images and fix scrollbar jumping in small lists"
+    },
+    {
+      "commit": "50160aca7439ce7032febdc9ea46e134c6dd0f9a",
+      "subject": "fix: prevent unnecessary executor recreation and use dynamic dispatcher in AndroidImageRegionDecoder"
+    },
+    {
+      "commit": "18b886d3eab9f2f1d464742101d4cc62bd8cb6a8",
+      "subject": "fix(large-image): fix large image tile loading failure after background resume by preventing ImageCache coroutine crash and automatically recreating BitmapRegionDecoder on failure"
+    },
+    {
+      "commit": "34db17e10abf5f506471e97c6b38f6d73b9ffb60",
+      "subject": "Fix GIF animation playback and zoom gesture handling in ViewerScreen"
+    },
+    {
+      "commit": "7f8afad8bc40ad41f5a10fd6515294164cdf031e",
+      "subject": "Fix GIF animation playback by conditionally applying dontAnimate()"
+    },
+    {
+      "commit": "39bd6d86795d50043eee57f7bd8a2ce22366e6bf",
+      "subject": "Merge dynamic tile disk cache and update version to 4.3.0 (24) on branch 2"
+    },
+    {
+      "commit": "6f2457b0bd1f8daeea549a5c4d2cb44ef9566837",
+      "subject": "Fix memory cache eviction by implementing thread-safe LRU tile cache"
+    },
+    {
+      "commit": "a0abb65ea5bb61ea7d5b9168bdbf08712e98d231",
+      "subject": "chore: remove binary release apks from git repository for pure source control"
+    },
+    {
+      "commit": "4da59f73955fde276a583420d49008e0d263a271",
+      "subject": "feat: sync large image settings/hysteresis from branch 3 and apply uppercase-first sorting"
+    },
+    {
+      "commit": "c0013837921c1edc4589e0fb44f8e5ad8bf7f8a1",
+      "subject": "build: update version to 4.2.6-manual, ignore and clean release apks"
+    },
+    {
+      "commit": "b7b4e5c09f0a2b0d437cd0a7c12d875fb7ddec36",
+      "subject": "fix: sync anti-flicker, OOM mitigation, keepalive service, and update 2_manual_shortcuts APKs"
+    },
+    {
+      "commit": "0f13986311a561eca20e8108e318aab5b051f644",
+      "subject": "release: sync all branch apks into manual shortcuts branch for ease of local testing"
+    },
+    {
+      "commit": "42f736297293c009f356c04cec223ee238c894bb",
+      "subject": "fix: remove TRIM_MEMORY_UI_HIDDEN check from onTrimMemory to prevent clearing Glide cache on background transition"
+    },
+    {
+      "commit": "1647a8a6d60cda2c178ed5fda0c511a47c58f627",
+      "subject": "release: build and copy manual shortcuts apks and fix Viewmodel compilation"
+    },
+    {
+      "commit": "a9b856d410b614690d3de07a1c2a72fade9b8bb6",
+      "subject": "feat: sync performance improvements and local subsampling from multitask branch to manual shortcuts branch"
+    },
+    {
+      "commit": "f253d0a1a93e2ff0e8e42e940c46316e1f3f0511",
+      "subject": "feat: optimize zoomable logic and implement file presence verification & automatic refresh"
+    },
+    {
+      "commit": "f21f6839031f984b600c9da02fa73334bf276916",
+      "subject": "feat: align maxZoomFactor parameters a and b to 3.0f for smooth transition at screen-size boundary"
+    },
+    {
+      "commit": "b2a9e001b0357f297ca0991ae63ff0e45293daa8",
+      "subject": "perf: sync gpu hardware clip optimization for album list"
+    },
+    {
+      "commit": "c33f182d2e18a6e0a2ed22b0423aff4fbf86c49e",
+      "subject": "chore: bump version to v4.2.5-shortcuts"
+    },
+    {
+      "commit": "c023e3329e05a195a8e94e30133c73fac9033845",
+      "subject": "feat: increase maxRecents limit to 50 in MainActivity to override Samsung/OnePlus recent tasks count limit on manual shortcuts branch"
+    },
+    {
+      "commit": "8f5f1668488fbcc8461c86a5105a999e886834be",
+      "subject": "perf: change package name to com.pixel.gallery.shortcuts and sync MediaRepository StateFlow cache optimization from auto multitask branch"
+    },
+    {
+      "commit": "40e8ac067248a78d11130162bd0626a52fa03795",
+      "subject": "Fix auto multitask bug on main launcher icon by removing documentLaunchMode always"
+    }
+  ],
+  "worktree_status_at_snapshot": "?? hs_err_pid62928.log\u0000?? hs_err_pid66128.log\u0000?? replay_pid62928.log\u0000?? replay_pid66128.log\u0000",
+  "scope": "Committed Git entries only. Uncommitted work, untracked files, external SDK/cache patches and submodule contents require separate preservation."
+}

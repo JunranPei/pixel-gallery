@@ -13,12 +13,21 @@ import java.io.FileInputStream
 val keystoreProperties = Properties()
 val officialRelease = providers.gradleProperty("officialRelease").orNull.toBoolean()
 val viewerTestVariant = providers.gradleProperty("viewerTestVariant").orNull?.lowercase()
+val imageLoadDiagnostic = viewerTestVariant == "nocachetrace"
+val imageSchedulingProbe = providers.gradleProperty("imageSchedulingProbe").orNull.toBoolean()
+require(!imageSchedulingProbe || imageLoadDiagnostic) { "Scheduling probe requires nocachetrace" }
+val nativeGpuFitProbe = providers.gradleProperty("nativeGpuFitProbe").orNull.toBoolean()
+require(!nativeGpuFitProbe || imageLoadDiagnostic) { "GPU fit probe requires nocachetrace" }
+val nativeExactFitProbe = providers.gradleProperty("nativeExactFitProbe").orNull.toBoolean()
+require(!nativeExactFitProbe || imageLoadDiagnostic) { "Exact fit probe requires nocachetrace" }
+require(!imageLoadDiagnostic || !officialRelease) { "Use nocachetrace without officialRelease" }
 // Legacy DC-only experiment stays isolated; ship the validated adaptive fit path.
 val jpegDcPreviewEnabled = !officialRelease && viewerTestVariant == "trace" &&
     providers.gradleProperty("jpegDcPreview").orNull.toBoolean()
 val jpegFitPreviewEnabled = providers.gradleProperty("jpegFitPreview").orNull
     ?.toBooleanStrictOrNull() ?: true
 val viewerMetricsEnabled = !officialRelease && (
+    imageLoadDiagnostic ||
     viewerTestVariant == "trace" ||
         viewerTestVariant == "testtrace" ||
         viewerTestVariant == "compressed" ||
@@ -36,6 +45,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.pixel.gallery"
+    testBuildType = if (imageLoadDiagnostic) "release" else "debug"
     compileSdk = 35
 
     compileOptions {
@@ -50,6 +60,8 @@ android {
 
     defaultConfig {
         applicationId = when (viewerTestVariant) {
+            "albumgroups" -> "com.pixel.gallery.shortcuts.albumgroups.test"
+            "nocachetrace" -> "com.pixel.gallery.shortcuts.loadtrace.nocache"
             "test" -> "com.pixel.gallery.shortcuts.test"
             "testtrace" -> "com.pixel.gallery.shortcuts.test"
             "simplemerge" -> "com.pixel.gallery.shortcuts.simplegallerymerge"
@@ -64,7 +76,9 @@ android {
             else -> "com.pixel.gallery.shortcuts"
         }
         manifestPlaceholders["appLabel"] = when (viewerTestVariant) {
+            "albumgroups" -> "Gallery Shortcuts Groups Test"
             "simplemerge" -> "Gallery Test"
+            "nocachetrace" -> "Pixel Shortcuts Load Diagnostic"
             "test" -> "Gallery Shortcuts Test"
             "testtrace" -> "Gallery Shortcuts Test Trace"
             "trace" -> "Pixel Shortcuts Trace"
@@ -78,6 +92,10 @@ android {
             else -> "Gallery"
         }
         buildConfigField("boolean", "VIEWER_METRICS_ENABLED", viewerMetricsEnabled.toString())
+        buildConfigField("boolean", "IMAGE_LOAD_NO_CACHE", imageLoadDiagnostic.toString())
+        buildConfigField("boolean", "NATIVE_GPU_FIT_PROBE", nativeGpuFitProbe.toString())
+        buildConfigField("boolean", "NATIVE_EXACT_FIT_PROBE", nativeExactFitProbe.toString())
+        manifestPlaceholders["diagnosticsProfileable"] = imageLoadDiagnostic.toString()
         buildConfigField("boolean", "JPEG_DC_PREVIEW_ENABLED", jpegDcPreviewEnabled.toString())
         buildConfigField("boolean", "JPEG_FIT_PREVIEW_ENABLED", jpegFitPreviewEnabled.toString())
         buildConfigField(
@@ -92,9 +110,11 @@ android {
         )
         minSdk = 26
         targetSdk = 35
-        testInstrumentationRunner = "com.pixel.gallery.integration.QuickSortSafetyInstrumentation"
-        versionCode = 2076
-        versionName = "4.3.5.9-multi-entry"
+        testInstrumentationRunner = if (imageSchedulingProbe)
+            "com.pixel.gallery.integration.ImageSchedulingProbe"
+        else "com.pixel.gallery.integration.QuickSortSafetyInstrumentation"
+        versionCode = 2086
+        versionName = "4.3.6.9-multi-entry"
     }
 
     signingConfigs {
@@ -195,6 +215,7 @@ android {
 }
 
 dependencies {
+    implementation("com.google.android.material:material:1.14.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     
     // Compose

@@ -60,14 +60,17 @@ fun LabelsScreen(
     onCreateLabel: (String) -> Unit,
     onRenameLabel: (Long, String) -> Unit,
     onDeleteLabels: (Set<Long>) -> Unit,
+    onSetCover: (Long) -> Unit = {},
+    onAddToGroup: ((Set<Long>, () -> Unit) -> Unit)? = null,
     errorMessage: String? = null,
     onClearError: () -> Unit = {},
     isSaving: Boolean = false,
-    columns: Int = 2,
+    columns: Int = 4,
     onColumnsChange: (Int) -> Unit = {},
     sortMode: AlbumSortOrder = AlbumSortOrder.NAME_ASC,
     onSortModeChange: (AlbumSortOrder) -> Unit = {},
     isForeground: Boolean = true,
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState = rememberLazyGridState(),
 ): GalleryPageContent {
     var showNameDialog by remember { mutableStateOf(false) }
     var editingLabel by remember { mutableStateOf<LabelEntry?>(null) }
@@ -86,11 +89,10 @@ fun LabelsScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchMode by rememberSaveable { mutableStateOf(false) }
     var searchFocusRequested by remember { mutableStateOf(false) }
-    val gridState = rememberLazyGridState()
     val gridColumns = columns.coerceIn(2, 6)
     val sortedLabels = remember(labels, searchQuery) {
         val query = searchQuery.trim()
-        labels.filter { query.isEmpty() || it.label.name.contains(query, ignoreCase = true) }
+        labels.filter { !it.label.isSystem && (query.isEmpty() || it.label.name.contains(query, ignoreCase = true)) }
     }
 
     val entries = sortedLabels.map { summary ->
@@ -104,7 +106,7 @@ fun LabelsScreen(
             coverSizeBytes = summary.cover?.sizeBytes,
             coverRotationDegrees = summary.cover?.sourceRotationDegrees ?: 0,
             emptyIcon = if (summary.label.isSystem) Icons.Default.Favorite else Icons.Outlined.Label,
-            selectable = !summary.label.isSystem,
+            selectable = true,
         )
     }
 
@@ -114,13 +116,11 @@ fun LabelsScreen(
                 AlbumSelectionTopBar(
                     count = selectedIds.size,
                     enabled = !isSaving,
-                    renameDescription = stringResource(R.string.labels_rename),
                     onClear = { selectedIds = emptySet() },
-                    onRename = {
-                        editingLabel = labels.firstOrNull { it.label.id == selectedIds.singleOrNull() }?.label
-                        showNameDialog = editingLabel != null
-                    },
-                    onDelete = { deletingLabels = labels.filter { it.label.id in selectedIds }.map { it.label } },
+                    onAddToGroup = onAddToGroup?.let { action -> { action(selectedIds.toSet()) { selectedIds = emptySet() } } },
+                    renameDescription = stringResource(R.string.collection_settings),
+                    onRename = { selectedIds.singleOrNull()?.let(onSetCover) },
+                    onDelete = if (labels.any { it.label.id in selectedIds && it.label.isSystem }) null else ({ deletingLabels = labels.filter { it.label.id in selectedIds }.map { it.label } }),
                 )
             } else {
             GalleryHeader(
@@ -211,7 +211,7 @@ fun LabelsScreen(
             )
         }
 
-    if (showNameDialog) {
+    com.pixel.gallery.ui.components.PopupPresence(showNameDialog) {
         var name by remember(editingLabel?.id) { mutableStateOf(editingLabel?.name.orEmpty()) }
         var attempted by remember { mutableStateOf(false) }
         val duplicate = labels.any { it.label.id != editingLabel?.id && it.label.normalizedName == normalizeLabelName(name) }
@@ -244,26 +244,22 @@ fun LabelsScreen(
             dismissButton = { TextButton(onClick = { showNameDialog = false }) { Text(stringResource(R.string.labels_cancel)) } }
         )
     }
-    if (deletingLabels.isNotEmpty()) {
+    com.pixel.gallery.ui.components.PopupPresence(deletingLabels.takeIf { it.isNotEmpty() }) { labelsToDelete ->
         GalleryDialog(
             onDismissRequest = { deletingLabels = emptyList() },
             icon = Icons.Outlined.Delete,
-            title = { Text(if (deletingLabels.size == 1) stringResource(R.string.labels_delete_title, deletingLabels.single().name)
-                else stringResource(R.string.labels_delete_selected_title, deletingLabels.size)) },
+            title = { Text(if (labelsToDelete.size == 1) stringResource(R.string.labels_delete_title, labelsToDelete.single().name)
+                else stringResource(R.string.labels_delete_selected_title, labelsToDelete.size)) },
             text = { ConfirmationReminder(stringResource(R.string.labels_delete_message)) },
             confirmButton = { Button(enabled = !isSaving, onClick = {
-                onDeleteLabels(deletingLabels.map { it.id }.toSet())
+                onDeleteLabels(labelsToDelete.map { it.id }.toSet())
                 deletingLabels = emptyList()
                 selectedIds = emptySet()
             }) { Text(stringResource(R.string.labels_delete)) } },
             dismissButton = { TextButton(onClick = { deletingLabels = emptyList() }) { Text(stringResource(R.string.labels_cancel)) } }
         )
     }
-    AnimatedVisibility(
-        visible = showSortDialog,
-        enter = fadeIn() + scaleIn(initialScale = 0.92f),
-        exit = fadeOut() + scaleOut(targetScale = 0.92f),
-    ) {
+    run {
         AlbumSortDialog(
             visible = showSortDialog,
             onDismissRequest = { showSortDialog = false },

@@ -9,12 +9,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileCopy
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +36,9 @@ import com.pixel.gallery.R
 @Composable
 fun AlbumSelectionTopBar(
     count: Int,
+    collectionTitle: String? = null,
+    groupExpanded: Boolean = false,
+    onToggleGroup: (() -> Unit)? = null,
     onClear: () -> Unit,
     enabled: Boolean = true,
     renameDescription: String = stringResource(R.string.album_rename),
@@ -38,8 +47,14 @@ fun AlbumSelectionTopBar(
     onExclude: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     canFindDuplicates: Boolean = true,
+    findDuplicatesLabel: String = stringResource(R.string.duplicate_find_selected_albums),
+    extraMenu: @Composable () -> Unit = {},
     onFindDuplicates: (() -> Unit)? = null,
     onUnhide: (() -> Unit)? = null,
+    onAddToGroup: (() -> Unit)? = null,
+    onPin: (() -> Unit)? = null,
+    pinned: Boolean = false,
+    onSort: (() -> Unit)? = null,
 ): GalleryHeaderSpec {
     var showMenu by remember { mutableStateOf(false) }
     return GalleryHeader(
@@ -52,6 +67,12 @@ fun AlbumSelectionTopBar(
         },
         actions = {
             Row(horizontalArrangement = Arrangement.spacedBy((-8).dp), verticalAlignment = Alignment.CenterVertically) {
+                onPin?.let { action ->
+                    IconButton(enabled = enabled, onClick = action) {
+                        Icon(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (pinned) "Unpin" else "Pin",
+                            tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 if (count == 1 && onRename != null) {
                     IconButton(enabled = enabled, onClick = onRename) {
                         Icon(Icons.Outlined.Edit, renameDescription)
@@ -77,14 +98,23 @@ fun AlbumSelectionTopBar(
                         Icon(Icons.Outlined.Delete, stringResource(R.string.delete))
                     }
                 }
-                if (onFindDuplicates != null) {
+                if (onFindDuplicates != null || onAddToGroup != null || onSort != null) {
                     androidx.compose.foundation.layout.Box(Modifier.size(48.dp)) {
                         GalleryOverflowButton(
                             expanded = showMenu,
                             onExpandedChange = { showMenu = it },
                         ) {
-                            GalleryMenuRow(
-                                stringResource(R.string.duplicate_find_selected_albums),
+                            onAddToGroup?.let { action ->
+                                GalleryMenuRow(stringResource(R.string.album_group_add), Icons.Outlined.Folder,
+                                    enabled = enabled, onClick = { showMenu = false; action() })
+                            }
+                            onSort?.let { action ->
+                                GalleryMenuRow("Sort group albums", Icons.AutoMirrored.Filled.Sort,
+                                    enabled = enabled, onClick = { showMenu = false; action() })
+                            }
+                            extraMenu()
+                            if (onFindDuplicates != null) GalleryMenuRow(
+                                findDuplicatesLabel,
                                 Icons.Outlined.FileCopy,
                                 accented = true,
                                 enabled = enabled && canFindDuplicates,

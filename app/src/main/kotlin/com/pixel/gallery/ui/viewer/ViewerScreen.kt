@@ -53,12 +53,14 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -386,6 +388,7 @@ internal fun ViewerScreen(
     onBack: () -> Unit,
     allowTransfer: Boolean = true,
     onRequestTransfer: (MediaEntry) -> Unit = {},
+    onCurrentMediaChanged: (Long?) -> Unit = {},
     onUnlockFromVault: (MediaEntry) -> Unit = {},
     allowUnlockFromVault: Boolean = false,
     enableUltraHdr: Boolean = false,
@@ -400,7 +403,8 @@ internal fun ViewerScreen(
 ): GalleryPageContent {
     val context = LocalContext.current
     val configuredColdTestMode by viewModel.largeImageColdTestMode.collectAsState()
-    val coldTestMode = BuildConfig.VIEWER_METRICS_ENABLED && configuredColdTestMode
+    val coldTestMode = BuildConfig.IMAGE_LOAD_NO_CACHE || (BuildConfig.VIEWER_METRICS_ENABLED && configuredColdTestMode)
+    val restoredDrawGate = LocalRestoredWindowDrawGate.current
     val messages = LocalGalleryMessages.current
     val presentationModel: VideoSettingsViewModel = hiltViewModel()
     val videoPreferences by presentationModel.settings.collectAsState()
@@ -447,10 +451,12 @@ internal fun ViewerScreen(
             pagerState.scrollToPage(photos.lastIndex)
         }
     }
-    var showUI by remember { mutableStateOf(true) }
-    var showInfo by remember { mutableStateOf(false) }
+    var showUI by rememberSaveable { mutableStateOf(true) }
+    var showInfo by rememberSaveable { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
-    var expandedBottomActions by remember { mutableStateOf(false) }
+    var indexMenuAnchor by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    var indexMenuSourceHidden by remember { mutableStateOf(false) }
+    var expandedBottomActions by rememberSaveable { mutableStateOf(false) }
     val bottomActionsReveal = rememberVerticalRevealState(expandedBottomActions) { expandedBottomActions = it }
     val actionDensity = LocalDensity.current
     var bottomActionsHeightPx by remember { mutableIntStateOf(0) }
@@ -465,6 +471,14 @@ internal fun ViewerScreen(
 
     val currentMedia = remember(pagerState.currentPage, photos) {
         photos.getOrNull(pagerState.currentPage)
+    }
+    val currentMediaChanged by rememberUpdatedState(onCurrentMediaChanged)
+    LaunchedEffect(currentMedia?.contentId) {
+        // Actions belong to the visible media, not the page that opened a panel.
+        showMenu = false
+        showDeleteConfirm = false
+        videoOptionsOpen = false
+        currentMediaChanged(currentMedia?.contentId)
     }
     val directionMedia = photos.getOrNull(pagerState.settledPage)
     val directionIsVideo = directionMedia?.sourceMimeType?.startsWith("video/") == true
@@ -525,23 +539,49 @@ internal fun ViewerScreen(
     }
 
     DisposableEffect(entryId) {
-        val activity = context as? Activity
         ViewerLoadMetrics.event(
             "VIEWER_ATTACH",
             "initialId=$initialId initialIndex=$initialIndex count=${photos.size}",
             entryId = entryId,
         )
-        val frameListener = activity?.let {
-            ViewerLoadMetrics.attachFrameMetrics(it, entryId) { frameSnapshot.get() }
-        }
-        val perFrameListener = ViewerLoadMetrics.attachPerFrameTrace(entryId) { frameSnapshot.get() }
         onDispose {
             ViewerLoadMetrics.event("VIEWER_DISPOSE", entryId = entryId)
-            if (activity != null) {
-                ViewerLoadMetrics.detachFrameMetrics(activity, entryId, frameListener)
-            }
-            ViewerLoadMetrics.detachPerFrameTrace(entryId, perFrameListener)
             ViewerLoadMetrics.entryEnded(context.applicationContext, entryId, "viewer-dispose")
+        }
+    }
+
+    if (ViewerLoadMetrics.isEnabled) {
+        DisposableEffect(entryId, isForeground, viewerLifecycle) {
+            val activity = context as? Activity
+            var frameListener: android.view.Window.OnFrameMetricsAvailableListener? = null
+            var perFrameListener: android.view.Choreographer.FrameCallback? = null
+            var attached = false
+            fun stopTrace() {
+                if (!attached) return
+                attached = false
+                activity?.let { ViewerLoadMetrics.detachFrameMetrics(it, entryId, frameListener) }
+                ViewerLoadMetrics.detachPerFrameTrace(entryId, perFrameListener, reason = "viewer-inactive")
+                frameListener = null
+                perFrameListener = null
+            }
+            fun updateTrace() {
+                val visible = isForeground && viewerLifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                if (!visible) stopTrace()
+                else if (!attached) {
+                    attached = true
+                    frameListener = activity?.let {
+                        ViewerLoadMetrics.attachFrameMetrics(it, entryId) { frameSnapshot.get() }
+                    }
+                    perFrameListener = ViewerLoadMetrics.attachPerFrameTrace(entryId, System.identityHashCode(context)) { frameSnapshot.get() }
+                }
+            }
+            val observer = LifecycleEventObserver { _, _ -> updateTrace() }
+            viewerLifecycle.addObserver(observer)
+            updateTrace()
+            onDispose {
+                viewerLifecycle.removeObserver(observer)
+                stopTrace()
+            }
         }
     }
 
@@ -711,6 +751,12 @@ internal fun ViewerScreen(
     var pendingIndexBuildAfterResolution by remember(currentMediaCacheKey) { mutableStateOf(false) }
     var unsupportedIndexFormat by remember(currentMediaCacheKey) { mutableStateOf<String?>(null) }
     LaunchedEffect(currentIndexTarget, currentJpegIndexGeneration) {
+        if (com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE) {
+            imageIndexReady = false
+            imageIndexAction = null
+            pendingIndexBuildAfterResolution = false
+            return@LaunchedEffect
+        }
         if (!pendingIndexBuildAfterResolution) imageIndexAction = null
         imageIndexBusy = false
         val availability = currentIndexTarget?.let { target ->
@@ -967,9 +1013,28 @@ internal fun ViewerScreen(
         animationSpec = tween(durationMillis = 150),
         label = "ViewerHeaderVisibility",
     )
+    val openingEffect by viewModel.viewerOpeningEffect.collectAsState()
+    val openingMedia = photos.getOrNull(initialIndex)
+    val openingRatio = openingMedia?.let {
+        val ratio = if (it.width > 0 && it.height > 0) it.width.toFloat() / it.height else 1f
+        if (it.sourceRotationDegrees % 180 != 0) 1f / ratio else ratio
+    } ?: 1f
+    val hasSavedOpeningTransform = remember(initialId, openingEffect) {
+        openingMedia?.let {
+            // The native image renderer stores its transform under the media:
+            // key; viewerCacheKey is used by the Glide fallback renderer.
+            val saved = imageTransforms.get("media:${it.contentId}:${it.dateModifiedMillis}")
+                ?: imageTransforms.get(it.viewerCacheKey())
+            hasMeaningfulViewerTransform(saved)
+        } == true
+    }
+    val opening = rememberViewerOpeningTransition(initialId, openingMedia?.viewerTransitionKey(),
+        openingEffect, isForeground && !inVideoPip, openingRatio,
+        allowThumbnail = !hasSavedOpeningTransform && contentRotation.settledDegrees == 0 &&
+            (openingMedia?.width ?: 0) > 0 && (openingMedia?.height ?: 0) > 0)
     val viewerGesturesEnabled = isForeground && !inVideoPip && !showInfo && !showMenu &&
         !showDeleteConfirm && !videoOptionsOpen && imageIndexAction == null &&
-        !pagerState.isScrollInProgress && !pagerReturningToSettledPage
+        !pagerState.isScrollInProgress && !pagerReturningToSettledPage && !opening.isRunning
     val dismissGesture = rememberViewerDismissGesture(
         key = currentMedia?.viewerTransitionKey(),
         isForeground = isForeground,
@@ -990,15 +1055,22 @@ internal fun ViewerScreen(
         onDispose { if (rotationGesture.dismissGesture === dismissGesture) rotationGesture.dismissGesture = null }
     }
     return GalleryPage(
-        modifier = Modifier.onSizeChanged { dismissGesture.resize(it.width, it.height) }
-            .onGloballyPositioned { dismissGesture.windowOrigin = it.localToWindow(Offset.Zero) }
-            .drawBehind { drawRect(Color.Black.copy(alpha = dismissGesture.visual.backdropAlpha)) },
+        modifier = Modifier.onSizeChanged {
+            dismissGesture.resize(it.width, it.height)
+            opening.resize(it)
+        }
+            .onGloballyPositioned {
+                dismissGesture.windowOrigin = it.localToWindow(Offset.Zero)
+                opening.windowOrigin = dismissGesture.windowOrigin
+            }
+            .drawBehind { drawRect(Color.Black.copy(alpha =
+                if (opening.isRunning) opening.visual.backdropAlpha else dismissGesture.visual.backdropAlpha)) },
         topBar = {
             GalleryHeader(
                 modifier = Modifier
                     .viewerRotationArea(rotationGesture.takeIf { showUI || headerVisibility > 0f }, excluded = true)
                     .graphicsLayer {
-                        alpha = headerVisibility * dismissGesture.visual.chromeAlpha
+                        alpha = headerVisibility * dismissGesture.visual.chromeAlpha * opening.visual.chromeAlpha
                         translationY = -size.height * (1f - headerVisibility)
                     }
                     .background(
@@ -1056,23 +1128,23 @@ internal fun ViewerScreen(
                         }
                     }
                     if (currentIndexTarget != null) {
-                        IconButton(onClick = {
+                        IconButton(modifier = Modifier.onGloballyPositioned { indexMenuAnchor = it.boundsInWindow() }
+                            .alpha(if (indexMenuSourceHidden) 0f else 1f), onClick = {
                             showUI = true
-                            showMenu = true
+                            showMenu = !showMenu
                         }) {
                             Icon(Icons.Default.MoreVert, contentDescription = "More", tint = Color.White)
                         }
                     }
-                    DropdownMenu(
+                    com.pixel.gallery.ui.components.AnchoredOverflowPopup(
                         expanded = showMenu,
+                        anchor = indexMenuAnchor,
+                        width = 236.dp,
                         onDismissRequest = { showMenu = false },
-                        modifier = Modifier.width(236.dp),
-                        shape = RoundedCornerShape(32.dp),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 6.dp,
+                        onReopen = { showMenu = true },
+                        onSourceHidden = { indexMenuSourceHidden = it },
                     ) {
-                        currentIndexTarget?.let { indexTarget ->
+                        currentIndexTarget?.takeUnless { com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE }?.let { indexTarget ->
                             val indexReady = imageIndexReady == true
                             val indexChecking = imageIndexReady == null
                             val formatName = indexTarget.format.displayName
@@ -1163,12 +1235,14 @@ internal fun ViewerScreen(
     ) {
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize().viewerRotationArea(rotationGesture),
+            modifier = Modifier.fillMaxSize().viewerRotationArea(rotationGesture)
+                .then(if (opening.isRunning) Modifier.viewerVisualMotion { opening.visual } else Modifier),
             pageSpacing = 16.dp,
-            beyondViewportPageCount = 1,
-            userScrollEnabled = !isPlayingMotion && !pagerReturningToSettledPage,
+            beyondViewportPageCount = if (com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE) 0 else 1,
+            userScrollEnabled = !isPlayingMotion && !pagerReturningToSettledPage && !opening.isRunning,
             key = { photos[it].contentId }
         ) { page ->
+            if (com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE && page != pagerState.settledPage) return@HorizontalPager
             val media = photos[page]
             val mediaIndexPath = remember(media.path) {
                 media.path.takeIf { it.isNotEmpty() }?.let { File(it).absolutePath }
@@ -1189,6 +1263,25 @@ internal fun ViewerScreen(
                 AtomicReference<ViewerLoadMetrics.WorkToken?>()
             }
             var fullPreviewReady by remember(pageKey) { mutableStateOf(false) }
+            val onRestoredImageFailure: () -> Unit = {
+                if (isForeground && page == pagerState.currentPage) {
+                    restoredDrawGate?.resolve("viewer:$initialId", "image-error")
+                }
+            }
+            val onPageContentReady: (Boolean) -> Unit = { ready ->
+                fullPreviewReady = ready
+                if (ready) opening.ready(media.viewerTransitionKey())
+                if (ready && isForeground && page == pagerState.currentPage) {
+                    restoredDrawGate?.resolve("viewer:$initialId")
+                }
+            }
+            val readyForRestoredWindow = fullPreviewReady || media.sourceMimeType.startsWith("video/")
+            SideEffect {
+                if (isForeground && page == pagerState.currentPage && readyForRestoredWindow) {
+                    restoredDrawGate?.resolve("viewer:$initialId",
+                        if (fullPreviewReady) "image-ready" else "video-route")
+                }
+            }
             DisposableEffect(pageKey) {
                 ViewerLoadMetrics.event(
                     "PAGER_PAGE_ATTACH",
@@ -1221,8 +1314,10 @@ internal fun ViewerScreen(
                 media.sourceMimeType.equals("image/gif", ignoreCase = true) ||
                     media.path.endsWith(".gif", ignoreCase = true)
             }
-            CompositionLocalProvider(LocalViewerDismissGesture provides
-                dismissGesture.takeIf { pagerState.settledPage == page && !pagerState.isScrollInProgress }) {
+            CompositionLocalProvider(
+                LocalViewerOpening provides opening.takeIf { it.key == media.viewerTransitionKey() },
+                LocalViewerDismissGesture provides
+                    dismissGesture.takeIf { pagerState.settledPage == page && !pagerState.isScrollInProgress }) {
             Box(
                 modifier = Modifier.fillMaxSize().then(
                     if (!isVideo && pagerState.settledPage == page) Modifier.viewerDismissMotion(dismissGesture)
@@ -1279,7 +1374,8 @@ internal fun ViewerScreen(
                     // The store remains the same for this viewer. The setting only
                     // controls whether its callbacks read/write persistent memory.
                     val pageImageTransforms = imageTransforms
-                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()
+                        .viewerOpeningContent(opening, media.viewerTransitionKey(), fullPreviewReady)) {
                         val isActivePage = pagerState.settledPage == page
                         val isPagerIdle = !pagerState.isScrollInProgress
                         val isPageActuallyVisible by remember(pagerState, page) {
@@ -1348,14 +1444,15 @@ internal fun ViewerScreen(
                                     // applies ContentScale.Fit when drawing this cover.
                                     .dontTransform()
                                     .format(DecodeFormat.PREFER_RGB_565)
-                                    .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+                                    .diskCacheStrategy(com.pixel.gallery.glide.DiagnosticCachePolicy.disk(DiskCacheStrategy.RESOURCE))
                                     .signature(swipeThumbnailSignature)
                                     .override(200)
                                     .priority(
                                         if (allowSwipeThumbnailSourceLoad) Priority.NORMAL
                                         else Priority.LOW
                                     )
-                                    .onlyRetrieveFromCache(!allowSwipeThumbnailSourceLoad)
+                                    .onlyRetrieveFromCache(!com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE && !allowSwipeThumbnailSourceLoad)
+                                    .addListener(openingReadyListener(opening, media.viewerTransitionKey()))
                                 if (ViewerLoadMetrics.isEnabled) {
                                     val mainToken = ViewerLoadMetrics.workStarted(
                                         "SWIPE_THUMB_200PX",
@@ -1366,7 +1463,7 @@ internal fun ViewerScreen(
                                     swipeMainTokenRef.getAndSet(mainToken)?.let {
                                         ViewerLoadMetrics.workCleared(it, "request-replaced")
                                     }
-                                    configured.listener(
+                                    configured.addListener(
                                         trackedDrawableListener(mainToken, swipeMainTokenRef),
                                     )
                                 } else {
@@ -1538,7 +1635,7 @@ internal fun ViewerScreen(
                                                     dataSource: com.bumptech.glide.load.DataSource,
                                                     isFirstResource: Boolean,
                                                 ): Boolean {
-                                                    fullPreviewReady = true
+                                                    onPageContentReady(true)
                                                     return false
                                                 }
                                             })
@@ -1597,7 +1694,8 @@ internal fun ViewerScreen(
                                     dateModifiedMillis = media.dateModifiedMillis,
                                     isVisiblePage = isPreviewVisible,
                                     modifier = Modifier.fillMaxSize(),
-                                    onContentReadyChanged = { fullPreviewReady = it },
+                                    onContentReadyChanged = onPageContentReady,
+                                    onContentLoadFailed = onRestoredImageFailure,
                                     onClick = onImageClick
                                 )
                             } else if (renderPlan is ViewerRenderPlan.RawEmbeddedPreview) {
@@ -1615,7 +1713,8 @@ internal fun ViewerScreen(
                                         currentIndexTarget.path == media.path,
                                     transformStateStore = pageImageTransforms,
                                     modifier = Modifier.fillMaxSize(),
-                                    onContentReadyChanged = { fullPreviewReady = it },
+                                    onContentReadyChanged = onPageContentReady,
+                                    onContentLoadFailed = onRestoredImageFailure,
                                     onClick = onImageClick,
                                 )
                             } else if (
@@ -1645,7 +1744,8 @@ internal fun ViewerScreen(
                                         dateModifiedMillis = media.dateModifiedMillis,
                                         isVisiblePage = isPreviewVisible,
                                         modifier = Modifier.fillMaxSize(),
-                                        onContentReadyChanged = { fullPreviewReady = it },
+                                        onContentReadyChanged = onPageContentReady,
+                                        onContentLoadFailed = onRestoredImageFailure,
                                         onClick = onImageClick,
                                     )
                                 } else {
@@ -1666,7 +1766,8 @@ internal fun ViewerScreen(
                                         regionDecoderKind = indexedRegionKind,
                                         transformStateStore = pageImageTransforms,
                                         coldTestMode = coldTestMode,
-                                        onContentReadyChanged = { fullPreviewReady = it },
+                                        onContentReadyChanged = onPageContentReady,
+                                        onContentLoadFailed = onRestoredImageFailure,
                                         modifier = Modifier.fillMaxSize(),
                                         onClick = onImageClick,
                                     )
@@ -1757,7 +1858,8 @@ internal fun ViewerScreen(
                                     indexCapabilityRevision = mediaIndexCapabilityRevision,
                                     coldTestMode = coldTestMode,
                                     transformStateStore = pageImageTransforms,
-                                    onContentReadyChanged = { fullPreviewReady = it },
+                                    onContentReadyChanged = onPageContentReady,
+                                    onContentLoadFailed = onRestoredImageFailure,
                                     onUltraHdrAvailabilityChanged = { available ->
                                         ViewerLoadMetrics.event(
                                             "ULTRA_HDR_AVAILABILITY",
@@ -1792,13 +1894,15 @@ internal fun ViewerScreen(
             }
         }
 
+        ViewerOpeningPreview(opening)
+
         // Bottom Overlay
         AnimatedVisibility(
             visible = showUI && !inVideoPip,
             enter = fadeIn(animationSpec = tween(durationMillis = 150)) + slideInVertically(animationSpec = tween(durationMillis = 150)) { it },
             exit = fadeOut(animationSpec = tween(durationMillis = 150)) + slideOutVertically(animationSpec = tween(durationMillis = 150)) { it },
             modifier = Modifier.align(Alignment.BottomCenter)
-                .graphicsLayer { alpha = dismissGesture.visual.chromeAlpha }
+                .graphicsLayer { alpha = dismissGesture.visual.chromeAlpha * opening.visual.chromeAlpha }
                 .viewerRotationArea(rotationGesture, excluded = true)
         ) {
             Column(
@@ -1995,8 +2099,9 @@ internal fun ViewerScreen(
             }
         )
 
-        imageIndexAction?.takeIf { isForeground }?.let { action ->
-            val target = currentIndexTarget ?: return@let
+        com.pixel.gallery.ui.components.PopupPresence(imageIndexAction?.takeIf { isForeground }?.let { action ->
+            currentIndexTarget?.let { target -> action to target }
+        }) { (action, target) ->
             val formatName = target.format.displayName
             val isUpgrade = action == IndexedImageAction.REBUILD
             val isBuild = action != IndexedImageAction.DELETE
@@ -2029,6 +2134,7 @@ internal fun ViewerScreen(
                     Button(
                         enabled = !imageIndexBusy && !isCurrentReserved,
                         onClick = confirm@ {
+                            if (com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE) return@confirm
                             val operationTarget = currentIndexTarget ?: return@confirm
                             imageIndexAction = null
                             imageIndexBusy = isBuild
@@ -2188,7 +2294,7 @@ internal fun ViewerScreen(
             )
         }
 
-        unsupportedIndexFormat?.takeIf { isForeground }?.let { formatName ->
+        com.pixel.gallery.ui.components.PopupPresence(unsupportedIndexFormat?.takeIf { isForeground }) { formatName ->
             GalleryDialog(
                 onDismissRequest = { unsupportedIndexFormat = null },
                 title = { Text(stringResource(R.string.dialog_unsupported_title, formatName)) },
@@ -2205,7 +2311,7 @@ internal fun ViewerScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun InfoBottomSheet(
     media: MediaEntry,
@@ -2222,8 +2328,22 @@ fun InfoBottomSheet(
     val metadata = remember(displayPath) { viewModel.getMediaMetadata(displayPath) }
     val coords = remember(displayPath) { viewModel.getCoordinates(displayPath) }
 
+    MaterialTheme(motionScheme = com.pixel.gallery.ui.components.GalleryPopupMotionScheme) {
+    val sheetState = rememberModalBottomSheetState()
+    val sheetScope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
+    fun dismissThen(action: () -> Unit) {
+        if (closing) return
+        closing = true
+        sheetScope.launch {
+            sheetState.hide()
+            onDismiss()
+            action()
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
@@ -2268,7 +2388,7 @@ fun InfoBottomSheet(
                     trailing = {
                         Text(stringResource(if (labels.isEmpty()) R.string.labels_add else R.string.label_edit))
                     },
-                    onTrailingClick = onEditLabels,
+                    onTrailingClick = { dismissThen(onEditLabels) },
                     trailingEnabled = canEditLabels,
                 )
                 if (labels.isNotEmpty()) FlowRow(
@@ -2278,7 +2398,7 @@ fun InfoBottomSheet(
                     labels.forEachIndexed { index, name ->
                         SuggestionChip(
                             onClick = {
-                                labelIds.getOrNull(index)?.let(onOpenLabel)
+                                labelIds.getOrNull(index)?.let { id -> dismissThen { onOpenLabel(id) } }
                             },
                             enabled = canEditLabels,
                             label = { Text(name) }
@@ -2328,6 +2448,8 @@ fun InfoBottomSheet(
             }
         }
     }
+}
+
 }
 
 @Composable
@@ -2387,6 +2509,9 @@ internal fun VideoPlayer(
     val context = LocalContext.current
     val settings by videoViewModel.settings.collectAsState()
     var session by remember(uri) { mutableStateOf<VideoPlaybackSession?>(null) }
+    // This is the state of this open window, independent of the optional history
+    // used when opening a file afresh. Content updates may replace the decoder.
+    val windowState = rememberSaveable(uri, saver = VideoWindowState.Saver) { VideoWindowState() }
     val exoPlayer = session?.player
     val nativeVideoView = session?.native
     val useNativeFallback = nativeVideoView != null
@@ -2441,9 +2566,16 @@ internal fun VideoPlayer(
         val value = if (shouldPrepare && settings != null) VideoPlaybackSession(
             host, context, uri, "$uri:$sourceVersion", videoViewModel.repository,
             settings!!.copy(autoplay = settings!!.autoplay || startOnOpen), isMotionPhoto, { latestEnded() },
+            initialWindowState = if (isMotionPhoto) null else windowState.snapshot(uri),
         ) else null
+        val readWindowState = value?.takeUnless { isMotionPhoto }?.let { player -> { player.windowSnapshot() } }
+        if (readWindowState != null) windowState.attach(readWindowState)
         session = value
-        onDispose { value?.release(); if (session === value) session = null }
+        onDispose {
+            if (readWindowState != null) windowState.detach(readWindowState)
+            value?.release()
+            if (session === value) session = null
+        }
     }
     DisposableEffect(session, isActive, isForeground) {
         val value = session
@@ -2500,7 +2632,8 @@ internal fun VideoPlayer(
             onDispose { }
         } else {
             val frameKey = "video:${value.id}"
-            ViewerLoadMetrics.registerFrameLayer(frameKey) {
+            val frameOwner = System.identityHashCode(context)
+            ViewerLoadMetrics.registerFrameLayer(frameKey, frameOwner) {
                 "session=${value.id} uri=$uri active=${currentActive.value} foreground=${currentForeground.value} " +
                     "activityVisible=${currentActivityVisible.value} firstFrame=${value.firstFrame} " +
                     "presented=${currentPresented.value} showSurface=${currentShowSurface.value} " +
@@ -2518,7 +2651,7 @@ internal fun VideoPlayer(
                     "session=${value.id} uri=$uri active=${currentActive.value} foreground=${currentForeground.value} " +
                         "activityVisible=${currentActivityVisible.value} showSurface=${currentShowSurface.value}",
                 )
-                ViewerLoadMetrics.unregisterFrameLayer(frameKey)
+                ViewerLoadMetrics.unregisterFrameLayer(frameKey, frameOwner)
             }
         }
     }

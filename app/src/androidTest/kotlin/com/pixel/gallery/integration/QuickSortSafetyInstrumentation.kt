@@ -35,8 +35,18 @@ import kotlin.coroutines.resume
 
 /** Self-contained instrumentation; no production media or production queue is submitted for mutation. */
 class QuickSortSafetyInstrumentation : Instrumentation() {
+    private var interactionRun: String? = null
+    private var recoveryFramesSuite = false
+    private var sharedMotionSuite = false
+    private var overflowMotionSuite = false
+    private var groupIndexRun: String? = null
+    private var settingsProjectionSuite = false
+    private var collectionHeapSuite = false
+    private var groupMultiWindowRun: String? = null
     private var imageRotationAudit = false
     private var bulkTransferSuite = false
+    private var viewerSheetPagingSuite = false
+    private var imageZoomMemorySuite = false
     private var videoHandoffSuite = false
     private var videoReturnSuite = false
     private var returnMediaId = "1047"
@@ -64,7 +74,10 @@ class QuickSortSafetyInstrumentation : Instrumentation() {
     private var settingsSelectionSuite = false
     private var albumRegressionSuite = false
     private var albumRenameSuite = false
+    private var albumGroupsSuite = false
+    private var collectionCoversSuite = false
     private var albumSelectionSuite = false
+    private var albumOrderSuite = false
     private var labelBackupEdgesSuite = false
     private var labelBackupUiSuite = false
     private var transferEdgesSuite = false
@@ -73,16 +86,28 @@ class QuickSortSafetyInstrumentation : Instrumentation() {
     private var viewerPreviewGeometrySuite = false
     private var thumbnailAspectSuite = false
     private var thumbnailQualitySuite = false
+    private var noCacheDiagnosticSuite = false
     private var nativeFitSuite = false
     private var viewerCompressionSuite = false
+    private var viewerRecreationFlickerSuite = false
     private var geometryRun = "baseline"
     private var labelBackupEdgeFilter: String? = null
     private var labelBackupCleanupToken: String? = null
     private var branchSettingsSuite = false
     override fun onCreate(arguments: Bundle?) {
         branchSettingsSuite = arguments?.getString("suite") == "branch-settings"
+        noCacheDiagnosticSuite = arguments?.getString("suite") == "no-cache-diagnostic"
+        recoveryFramesSuite = arguments?.getString("suite") == "viewer-recovery-frames"
+        sharedMotionSuite = arguments?.getString("suite") == "shared-motion"
+        overflowMotionSuite = arguments?.getString("suite") == "overflow-motion"
+        if (arguments?.getString("suite") == "gallery-interaction") interactionRun = arguments.getString("run") ?: "fixed"
+        if (arguments?.getString("suite") == "group-index-pressure") groupIndexRun = arguments.getString("run") ?: "baseline"
+        settingsProjectionSuite = arguments?.getString("suite") == "settings-projection"
+        collectionHeapSuite = arguments?.getString("suite") == "collection-heap"
         imageRotationAudit = arguments?.getString("suite") == "image-rotation-audit"
         bulkTransferSuite = arguments?.getString("suite") == "bulk-transfer"
+        viewerSheetPagingSuite = arguments?.getString("suite") == "viewer-sheet-paging"
+        imageZoomMemorySuite = arguments?.getString("suite") == "image-zoom-memory"
         videoHandoffSuite = arguments?.getString("suite") == "video-handoff"
         videoReturnSuite = arguments?.getString("suite") == "video-return"
         returnMediaId = arguments?.getString("returnMediaId") ?: "1047"
@@ -110,6 +135,9 @@ class QuickSortSafetyInstrumentation : Instrumentation() {
         settingsSelectionSuite = arguments?.getString("suite") == "settings-selection"
         albumRegressionSuite = arguments?.getString("suite") == "album-regressions"
         albumRenameSuite = arguments?.getString("suite") == "album-rename"
+        albumGroupsSuite = arguments?.getString("suite") == "album-groups"
+        collectionCoversSuite = arguments?.getString("suite") == "collection-covers"
+        albumOrderSuite = arguments?.getString("suite") == "album-order"
         albumSelectionSuite = arguments?.getString("suite") == "album-selection"
         labelBackupEdgesSuite = arguments?.getString("suite") == "label-backup-edges"
         labelBackupUiSuite = arguments?.getString("suite") == "label-backup-ui"
@@ -121,9 +149,11 @@ class QuickSortSafetyInstrumentation : Instrumentation() {
         thumbnailQualitySuite = arguments?.getString("suite") == "thumbnail-quality"
         nativeFitSuite = arguments?.getString("suite") == "native-fit"
         viewerCompressionSuite = arguments?.getString("suite") == "viewer-compression"
+        viewerRecreationFlickerSuite = arguments?.getString("suite") == "viewer-recreation-flicker"
         geometryRun = arguments?.getString("geometryRun") ?: "baseline"
         labelBackupEdgeFilter = arguments?.getString("edgeFilter")
         labelBackupCleanupToken = arguments?.getString("edgeCleanupToken")
+        if (arguments?.getString("suite") == "group-multiwindow") groupMultiWindowRun = arguments.getString("run") ?: "baseline"
         super.onCreate(arguments)
         start()
     }
@@ -133,15 +163,30 @@ class QuickSortSafetyInstrumentation : Instrumentation() {
         try {
             val report = when {
                 branchSettingsSuite -> BranchSettingsChecks(this).exercise()
+                noCacheDiagnosticSuite -> NoCacheDiagnosticChecks(targetContext).exercise()
+                recoveryFramesSuite -> ViewerRecoveryFrameChecks(this).exercise()
+                sharedMotionSuite -> RedesignTouchChecks(this).exercise(motionOnly = true)
+                overflowMotionSuite -> OverflowMotionChecks(this).exercise()
+                interactionRun != null -> GalleryInteractionChecks(this, interactionRun!!).exercise()
+                groupIndexRun != null -> GroupIndexPressureChecks(this, groupIndexRun!!).exercise()
+                settingsProjectionSuite -> SettingsProjectionChecks(this).exercise()
+                collectionHeapSuite -> CollectionHeapChecks(this).exercise()
+                groupMultiWindowRun != null -> GroupMultiWindowChecks(this, groupMultiWindowRun!!).exercise()
                 imageRotationAudit -> ImageRotationAudit(this).exercise()
                 bulkTransferSuite -> BulkTransferDeviceChecks(this, bulkToken).exercise()
+                viewerSheetPagingSuite -> ViewerSheetPagingChecks(this).exercise()
+                imageZoomMemorySuite -> ImageZoomMemoryChecks(this).exercise()
                 videoHandoffSuite -> VideoHandoffDeviceChecks(this).exercise()
                 videoReturnSuite -> VideoReturnDeviceChecks(this, returnMediaId, returnBackgroundMs).exercise()
                 videoPipSuite -> VideoPipDeviceChecks(this, pipFixed, pipMediaId).exercise()
                 labelMultiSelectionSuite -> LabelMultiSelectionChecks(targetContext).exercise()
+                albumGroupsSuite -> AlbumGroupsChecks(this).exercise()
+                collectionCoversSuite -> CollectionCoverChecks(this).exercise()
+                albumOrderSuite -> AlbumOrderUiChecks(this).exercise()
                 albumSelectionSuite -> AlbumSelectionChecks(this).exercise()
                 albumRenameSuite -> AlbumRenameChecks(targetContext).exercise()
                 viewerCompressionSuite -> ViewerCompressionDeviceChecks(targetContext).exercise()
+                viewerRecreationFlickerSuite -> ViewerRecreationFlickerChecks(this).exercise()
                 nativeFitSuite -> NativeFitDeviceChecks(targetContext).exercise()
                 thumbnailQualitySuite -> ThumbnailQualityDeviceChecks(targetContext).exercise()
                 thumbnailAspectSuite -> ThumbnailAspectDeviceChecks(targetContext, geometryRun).exercise()

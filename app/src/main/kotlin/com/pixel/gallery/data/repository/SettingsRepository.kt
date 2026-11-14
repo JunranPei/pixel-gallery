@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
@@ -23,6 +24,7 @@ import com.pixel.gallery.model.Handedness
 import com.pixel.gallery.model.QuickSortPreferences
 import com.pixel.gallery.model.TransferDestination
 import com.pixel.gallery.model.remapAlbumPath
+import com.pixel.gallery.model.remap
 import com.google.gson.Gson
 
 import androidx.datastore.preferences.SharedPreferencesMigration
@@ -55,6 +57,15 @@ class SettingsRepository @Inject constructor(
     private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val STARTUP_AT_ALBUMS = booleanPreferencesKey("flutter.albums")
     private val SHOW_FULL_ALBUM_NAMES = booleanPreferencesKey("show_full_album_names")
+    private val VIEWER_OPENING_EFFECT = stringPreferencesKey("viewer_opening_effect")
+    val viewerOpeningEffect = context.dataStore.data
+        .map { com.pixel.gallery.model.ViewerOpeningEffect.fromPreference(it[VIEWER_OPENING_EFFECT]) }
+        .distinctUntilChanged()
+        .stateIn(settingsScope, SharingStarted.Eagerly, null)
+
+    suspend fun setViewerOpeningEffect(value: com.pixel.gallery.model.ViewerOpeningEffect) {
+        context.dataStore.edit { it[VIEWER_OPENING_EFFECT] = value.name }
+    }
     private val MATERIAL_YOU = booleanPreferencesKey("flutter.material_you")
     private val THEME_MODE = stringPreferencesKey("theme_mode")
     private val HANDEDNESS = stringPreferencesKey("handedness")
@@ -73,18 +84,58 @@ class SettingsRepository @Inject constructor(
     private val RECENT_LABEL_IDS = stringPreferencesKey("recent_label_ids")
     private val GLIDE_THREAD_COUNT = intPreferencesKey("glide_thread_count")
     private val GLIDE_CACHE_SIZE = intPreferencesKey("glide_cache_size")
+    private val GROUPING_ENABLED = booleanPreferencesKey("album_grouping_enabled")
+    val groupingEnabled = context.dataStore.data.map { it[GROUPING_ENABLED] ?: true }
+    suspend fun setGroupingEnabled(enabled: Boolean) { context.dataStore.edit { it[GROUPING_ENABLED] = enabled } }
+    private val ALBUM_GROUPING = stringPreferencesKey("album_grouping")
+    private fun decodeGrouping(json: String?): com.pixel.gallery.model.AlbumGrouping = runCatching {
+        Gson().fromJson(json, com.pixel.gallery.model.AlbumGrouping::class.java)?.let { state ->
+            state.copy(groups = state.groups.map { group -> group.copy(labelIds = group.labelIds?.filterNot {
+                it == com.pixel.gallery.data.local.entity.FAVOURITES_LABEL_ID
+            }) })
+        }
+            ?: com.pixel.gallery.model.AlbumGrouping()
+    }.getOrDefault(com.pixel.gallery.model.AlbumGrouping())
+    val albumGrouping = context.dataStore.data
+        .map { it[ALBUM_GROUPING] }
+        .distinctUntilChanged()
+        .map(::decodeGrouping)
+    suspend fun updateAlbumGrouping(change: (com.pixel.gallery.model.AlbumGrouping) -> com.pixel.gallery.model.AlbumGrouping) {
+        context.dataStore.edit { it[ALBUM_GROUPING] = Gson().toJson(change(decodeGrouping(it[ALBUM_GROUPING]))) }
+    }
+    private val COLLECTION_COVERS = stringPreferencesKey("collection_covers")
+    private fun decodeCovers(json: String?): Map<String, String> = runCatching {
+        Gson().fromJson(json, Array<com.pixel.gallery.model.CollectionCover>::class.java)
+            .orEmpty().filter { it.key.isNotBlank() && it.uri.isNotBlank() }.associate { it.key to it.uri }
+    }.getOrDefault(emptyMap())
+    // Group expansion shares this DataStore. Ignore unrelated writes before decoding
+    // or notifying the full-library cover indexes owned by each open Activity.
+    val collectionCovers: Flow<Map<String, String>> = context.dataStore.data
+        .map { it[COLLECTION_COVERS] }
+        .distinctUntilChanged()
+        .map(::decodeCovers)
+        .distinctUntilChanged()
+    suspend fun setCollectionCover(key: String, uri: String?) {
+        context.dataStore.edit { preferences ->
+            val covers = decodeCovers(preferences[COLLECTION_COVERS]).toMutableMap()
+            if (uri == null) covers.remove(key) else covers[key] = uri
+            preferences[COLLECTION_COVERS] = Gson().toJson(covers.map { com.pixel.gallery.model.CollectionCover(it.key, it.value) })
+        }
+    }
     private val QUICK_SORT_TARGETS = stringPreferencesKey("quick_sort_targets")
     private val QUICK_SORT_DOCK_TOP = booleanPreferencesKey("quick_sort_dock_top")
     private val QUICK_SORT_ALBUM_ROWS = intPreferencesKey("quick_sort_album_rows")
 
-    val quickSortPreferences: Flow<QuickSortPreferences> = context.dataStore.data.map { preferences ->
+    val quickSortPreferences: Flow<QuickSortPreferences> = context.dataStore.data
+        .map { Triple(it[QUICK_SORT_TARGETS], it[QUICK_SORT_DOCK_TOP], it[QUICK_SORT_ALBUM_ROWS]) }
+        .distinctUntilChanged()
+        .map { (rawTargets, dockTop, albumRows) ->
         val targets = runCatching {
-            Gson().fromJson(preferences[QUICK_SORT_TARGETS] ?: "[]", Array<TransferDestination>::class.java)
+            Gson().fromJson(rawTargets ?: "[]", Array<TransferDestination>::class.java)
                 .orEmpty().filter { it.path.isNotBlank() && it.stableKey.isNotBlank() }
                 .distinctBy { it.stableKey }
         }.getOrDefault(emptyList())
-        QuickSortPreferences(targets, preferences[QUICK_SORT_DOCK_TOP] ?: false,
-            (preferences[QUICK_SORT_ALBUM_ROWS] ?: 2).coerceIn(1, 4))
+        QuickSortPreferences(targets, dockTop ?: false, (albumRows ?: 2).coerceIn(1, 4))
     }
 
     suspend fun setQuickSortTargets(targets: List<TransferDestination>) {
@@ -107,6 +158,9 @@ class SettingsRepository @Inject constructor(
         renameProtectionPaths: Set<String> = emptySet(),
     ) {
         context.dataStore.edit { preferences ->
+            preferences[ALBUM_GROUPING] = Gson().toJson(decodeGrouping(preferences[ALBUM_GROUPING]).remap(source, target))
+            val covers = com.pixel.gallery.model.remapCollectionCovers(decodeCovers(preferences[COLLECTION_COVERS]), source, target)
+            preferences[COLLECTION_COVERS] = Gson().toJson(covers.map { com.pixel.gallery.model.CollectionCover(it.key, it.value) })
             listOf(EXCLUDED_FOLDERS, HIDDEN_FOLDERS).forEach { key ->
                 preferences[key]?.let { paths ->
                     preferences[key] = paths.map { remapAlbumPath(it, source, target) }.toSet()
@@ -165,6 +219,10 @@ class SettingsRepository @Inject constructor(
         context.dataStore.edit { it[SHOW_FULL_ALBUM_NAMES] = value }
     }
 
+    private val MANUAL_COLOR = intPreferencesKey("manual_theme_color")
+    val manualColor: Flow<Int> = context.dataStore.data.map { it[MANUAL_COLOR] ?: 0 }
+    suspend fun setManualColor(value: Int) { context.dataStore.edit { it[MANUAL_COLOR] = if (value < 0) value else value.coerceIn(0, 7) } }
+
     val materialYou: Flow<Boolean> = context.dataStore.data
         .map { preferences -> preferences[MATERIAL_YOU] ?: true }
 
@@ -205,6 +263,7 @@ class SettingsRepository @Inject constructor(
 
     val excludedFolders: Flow<Set<String>> = context.dataStore.data
         .map { preferences -> preferences[EXCLUDED_FOLDERS] ?: emptySet() }
+        .distinctUntilChanged()
 
     suspend fun addExcludedFolder(path: String) {
         context.dataStore.edit { preferences ->
@@ -222,6 +281,7 @@ class SettingsRepository @Inject constructor(
 
     val hiddenFolderRoots: Flow<Set<String>> = context.dataStore.data
         .map { preferences -> preferences[HIDDEN_FOLDERS] ?: emptySet() }
+        .distinctUntilChanged()
 
     /** Visibility includes in-flight protection; the Hidden grid uses saved roots only. */
     val hiddenFolders: StateFlow<Set<String>> = context.dataStore.data.map { preferences ->
@@ -248,7 +308,7 @@ class SettingsRepository @Inject constructor(
     }
 
     val gridColumns: Flow<Int> = context.dataStore.data
-        .map { preferences -> preferences[GRID_COLUMNS] ?: 3 }
+        .map { preferences -> preferences[GRID_COLUMNS] ?: 4 }
 
     suspend fun setGridColumns(value: Int) {
         context.dataStore.edit { preferences ->
@@ -257,7 +317,7 @@ class SettingsRepository @Inject constructor(
     }
 
     val albumGridColumns: Flow<Int> = context.dataStore.data
-        .map { preferences -> preferences[ALBUM_GRID_COLUMNS] ?: 2 }
+        .map { preferences -> preferences[ALBUM_GRID_COLUMNS] ?: 4 }
 
     suspend fun setAlbumGridColumns(value: Int) {
         context.dataStore.edit { preferences ->
@@ -265,8 +325,16 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /** Every collection has its own persisted density, including individual albums and labels. */
+    fun pageGridColumns(page: String, default: Int = 4): Flow<Int> = context.dataStore.data
+        .map { preferences -> (preferences[intPreferencesKey("page_grid_columns:$page")] ?: default).coerceIn(2, 6) }
+
+    suspend fun setPageGridColumns(page: String, value: Int) {
+        context.dataStore.edit { it[intPreferencesKey("page_grid_columns:$page")] = value.coerceIn(2, 6) }
+    }
+
     val moveSheetColumns: Flow<Int> = context.dataStore.data
-        .map { preferences -> (preferences[MOVE_SHEET_COLUMNS] ?: 3).coerceIn(2, 6) }
+        .map { preferences -> (preferences[MOVE_SHEET_COLUMNS] ?: 4).coerceIn(2, 6) }
 
     suspend fun setMoveSheetColumns(value: Int) {
         context.dataStore.edit { preferences ->
@@ -275,7 +343,7 @@ class SettingsRepository @Inject constructor(
     }
 
     val labelSheetColumns: Flow<Int> = context.dataStore.data
-        .map { preferences -> (preferences[LABEL_SHEET_COLUMNS] ?: 3).coerceIn(2, 6) }
+        .map { preferences -> (preferences[LABEL_SHEET_COLUMNS] ?: 4).coerceIn(2, 6) }
 
     suspend fun setLabelSheetColumns(value: Int) {
         context.dataStore.edit { preferences ->
@@ -284,7 +352,7 @@ class SettingsRepository @Inject constructor(
     }
 
     val quickSortSheetColumns: Flow<Int> = context.dataStore.data
-        .map { preferences -> (preferences[QUICK_SORT_SHEET_COLUMNS] ?: 3).coerceIn(2, 6) }
+        .map { preferences -> (preferences[QUICK_SORT_SHEET_COLUMNS] ?: 4).coerceIn(2, 6) }
 
     suspend fun setQuickSortSheetColumns(value: Int) {
         context.dataStore.edit { preferences ->

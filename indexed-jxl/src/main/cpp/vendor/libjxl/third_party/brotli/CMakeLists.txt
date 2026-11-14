@@ -1,6 +1,6 @@
 # Available CMake versions:
 #  - Ubuntu 18.04 LTS (deprecated on GitHub Actions) : 3.10.4
-#  - Solaris 11.4 SRU 15                             : 3.15 
+#  - Solaris 11.4 SRU 15                             : 3.15
 cmake_minimum_required(VERSION 3.10.4)
 
 # Since this project's version is loaded from other files, this policy

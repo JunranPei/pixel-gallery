@@ -149,20 +149,48 @@ internal class ViewerTransformStateStore(
         // A centered fit state is the renderer's default, not a user presentation
         // to restore. Keeping it makes a fresh preview start transparent while it
         // waits for Glide, which is the one-frame black flash seen after resume.
-        states[key]?.state?.let { state ->
-            if (hasMeaningfulViewerTransform(state)) return state
-            states.remove(key)
+        // A cached fit state is an explicit reset. Do not fall through to an older
+        // persisted zoom; return null only to use the renderer's normal fit path.
+        states[key]?.let {
+            traceRead(key, "session", it.state)
+            return it.state.takeIf(::hasMeaningfulViewerTransform)
         }
-        return readSaved?.invoke(key)?.takeIf(::hasMeaningfulViewerTransform)?.also {
-            states[key] = StoredState(it, 1)
-        }
+        val saved = readSaved?.invoke(key)
+        traceRead(key, if (saved == null) "miss" else "saved", saved)
+        if (saved == null) return null
+        states[key] = StoredState(saved, 1)
+        return saved.takeIf(::hasMeaningfulViewerTransform)
+    }
+
+    private fun traceRead(key: String, source: String, state: SubsamplingScaleImageView.ViewState?) {
+        if (!ViewerMemoryDiagnostics.isEnabled) return
+        if (!ViewerMemoryDiagnostics.shouldRecordRead(this,key,source,states[key]?.revision ?: 0)) return
+        ViewerMemoryDiagnostics.event(
+            "TRANSFORM_STORE_READ",
+            "store=${System.identityHashCode(this)} source=$source " +
+                "meaningful=${hasMeaningfulViewerTransform(state)} scale=${state?.scale} " +
+                "base=${state?.baseFitScale} sourceSize=${state?.sourceWidth}x${state?.sourceHeight}",
+            imageKey = key,
+        )
     }
 
     @Synchronized
     fun clear() { states.clear() }
 
     @Synchronized
-    fun checkpoint() { states.forEach { (key, stored) -> writeSaved?.invoke(key, stored.state) } }
+    fun checkpoint() {
+        if (ViewerMemoryDiagnostics.isEnabled) ViewerMemoryDiagnostics.event(
+            "TRANSFORM_STORE_CHECKPOINT", "store=${System.identityHashCode(this)} count=${states.size}",
+        )
+        states.forEach { (key, stored) ->
+            if (ViewerMemoryDiagnostics.isEnabled) ViewerMemoryDiagnostics.event(
+                "TRANSFORM_STORE_PERSIST",
+                "store=${System.identityHashCode(this)} scale=${stored.state.scale} base=${stored.state.baseFitScale}",
+                imageKey = key,
+            )
+            writeSaved?.invoke(key, stored.state)
+        }
+    }
 
     @Synchronized
     fun revision(key: String): Int = states[key]?.revision ?: 0
@@ -173,16 +201,8 @@ internal class ViewerTransformStateStore(
         state: SubsamplingScaleImageView.ViewState,
         reason: String = "unspecified",
     ) {
-        if (!hasMeaningfulViewerTransform(state)) {
-            states.remove(key)
-            ViewerLoadMetrics.event(
-                "TRANSFORM_STORE_SKIP_FIT",
-                "reason=$reason scale=${state.scale} base=${state.baseFitScale} " +
-                    "center=${state.sourceCenter} rotation=${state.rotationRadians}",
-                imageKey = key,
-            )
-            return
-        }
+        if (!state.scale.isFinite() || state.scale <= 0f ||
+            !state.baseFitScale.isFinite() || state.baseFitScale <= 0f) return
         val revision = (states[key]?.revision ?: 0) + 1
         states[key] = StoredState(state, revision)
         while (states.size > MAX_SAVED_TRANSFORMS) {
@@ -199,6 +219,11 @@ internal class ViewerTransformStateStore(
                 "base=${state.baseFitScale} center=${state.sourceCenter} " +
                 "rotation=${state.rotationRadians}",
             imageKey = key,
+        )
+        if (ViewerMemoryDiagnostics.isEnabled) ViewerMemoryDiagnostics.event(
+            "TRANSFORM_STORE_SAVE",
+            "store=${System.identityHashCode(this)} revision=$revision reason=$reason scale=${state.scale} " +
+                "base=${state.baseFitScale} sourceSize=${state.sourceWidth}x${state.sourceHeight}", imageKey = key,
         )
         if (reason == "page-inactive" || reason == "composition-dispose") writeSaved?.invoke(key, state)
     }
@@ -366,6 +391,12 @@ private suspend fun resolveGlideDataCacheFile(
     imageKey: String,
     bypassCache: Boolean = false,
 ): String {
+    if (com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE) {
+        val direct = File(fallbackPath).takeIf { it.isFile && it.canRead() }?.absolutePath
+            ?: (model as? Uri)?.toString() ?: fallbackPath
+        ViewerLoadMetrics.event("REGION_SOURCE_NO_CACHE", "direct=$direct", imageKey = imageKey)
+        return direct
+    }
     if (bypassCache) {
         File(fallbackPath).takeIf { it.isFile && it.canRead() }?.let { source ->
             ViewerLoadMetrics.event(
@@ -380,7 +411,7 @@ private suspend fun resolveGlideDataCacheFile(
     val request = requestManager
         .downloadOnly()
         .load(model)
-        .diskCacheStrategy(DiskCacheStrategy.DATA)
+        .diskCacheStrategy(com.pixel.gallery.glide.DiagnosticCachePolicy.disk(DiskCacheStrategy.DATA))
         .skipMemoryCache(true)
         .let { builder ->
             if (dateModifiedMillis > 0L) builder.signature(ObjectKey(dateModifiedMillis)) else builder
@@ -432,11 +463,12 @@ private fun applyPreviewTransform(
 internal fun hasMeaningfulViewerTransform(state: SubsamplingScaleImageView.ViewState?): Boolean {
     if (state == null || state.baseFitScale <= 0f) return false
     val relativeScale = state.scale / state.baseFitScale
-    return relativeScale > 1.02f || kotlin.math.abs(state.rotationRadians) > 0.001
+    return kotlin.math.abs(relativeScale - 1f) > 0.02f || kotlin.math.abs(state.rotationRadians) > 0.001
 }
 
 private fun requiresDeepZoom(state: SubsamplingScaleImageView.ViewState?): Boolean =
-    hasMeaningfulViewerTransform(state)
+    state != null && state.baseFitScale > 0f &&
+        (state.scale / state.baseFitScale > 1.02f || kotlin.math.abs(state.rotationRadians) > 0.001)
 
 private fun shouldUseIntermediatePreview(
     state: SubsamplingScaleImageView.ViewState?,
@@ -527,6 +559,7 @@ internal fun SimpleSubsamplingImageView(
     coldTestMode: Boolean = false,
     transformStateStore: ViewerTransformStateStore,
     onContentReadyChanged: (Boolean) -> Unit = {},
+    onContentLoadFailed: () -> Unit = {},
     onUltraHdrAvailabilityChanged: (Boolean) -> Unit = {},
     onClick: () -> Unit = {}
 ) {
@@ -591,6 +624,7 @@ internal fun SimpleSubsamplingImageView(
     var metricsSessionId by remember(transformStateKey) { mutableStateOf(0L) }
     val renderedLayer = remember(transformStateKey) { AtomicReference("UNSET") }
     val currentOnContentReadyChanged by rememberUpdatedState(onContentReadyChanged)
+    val currentOnContentLoadFailed by rememberUpdatedState(onContentLoadFailed)
     val currentPreviewUserScale by rememberUpdatedState(previewUserScale)
     val currentPreviewOffsetX by rememberUpdatedState(previewOffsetX)
     val currentPreviewOffsetY by rememberUpdatedState(previewOffsetY)
@@ -609,8 +643,9 @@ internal fun SimpleSubsamplingImageView(
     // The per-vsync diagnostic trace reads this provider on the main thread, so it
     // captures the actual layer and view state of the frame being presented rather
     // than a state transition inferred from Compose callbacks.
-    DisposableEffect(transformStateKey) {
-        ViewerLoadMetrics.registerFrameLayer(transformStateKey) {
+    val frameOwner = System.identityHashCode(context)
+    DisposableEffect(transformStateKey, frameOwner) {
+        ViewerLoadMetrics.registerFrameLayer(transformStateKey, frameOwner) {
             val tiles = ssivView
             val preview = imageViewRef
             val tileState = runCatching { tiles?.snapshotViewState() }.getOrNull()
@@ -623,7 +658,7 @@ internal fun SimpleSubsamplingImageView(
                 "${preview?.translationX ?: 0f},${preview?.translationY ?: 0f} " +
                 "previewGesture=$previewGestureInProgress pointer=$previewPointerStrokeActive"
         }
-        onDispose { ViewerLoadMetrics.unregisterFrameLayer(transformStateKey) }
+        onDispose { ViewerLoadMetrics.unregisterFrameLayer(transformStateKey, frameOwner) }
     }
 
     // Active-page bookkeeping is intentionally separate from preview loading.
@@ -813,7 +848,7 @@ internal fun SimpleSubsamplingImageView(
                     transformStateKey,
                     "reason=${if (!isActivePage) "inactive" else "subsampling-disabled"}",
                 )
-                view.snapshotViewState()?.let {
+                view.snapshotViewState()?.takeUnless { previewOwnsTransform }?.let {
                     transformStateStore.save(transformStateKey, it, "page-inactive")
                 }
                 imageSessionGeneration += 1
@@ -955,7 +990,7 @@ internal fun SimpleSubsamplingImageView(
         enableUltraHdr,
     ) {
         val imageView = imageViewRef
-        if (imageView != null && isPreviewVisible) {
+        if (imageView != null && isPreviewVisible && (!com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE || isActivePage)) {
             val savedTransform = transformStateStore.get(transformStateKey)
             // The saved SSIV scale is the actual source-pixel-to-screen scale: 1f is
             // original pixels. A 512 px bridge is useful at original size or below,
@@ -1014,14 +1049,18 @@ internal fun SimpleSubsamplingImageView(
                     // original DATA cache is now populated only by the on-demand deep-zoom
                     // handoff in resolveGlideDataCacheFile().
                     .diskCacheStrategy(
-                        if (coldTestMode) DiskCacheStrategy.NONE else DiskCacheStrategy.RESOURCE,
+                        if (coldTestMode || com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE) DiskCacheStrategy.NONE else DiskCacheStrategy.RESOURCE,
                     )
-                    .skipMemoryCache(coldTestMode)
+                    .skipMemoryCache(coldTestMode || com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE)
                     .downsample(DownsampleStrategy.FIT_CENTER)
                     .priority(if (isActivePage) Priority.IMMEDIATE else Priority.NORMAL)
                     .let { opts ->
                         if (enableUltraHdr) {
                             opts.transform(UltraHdrAwareFitCenter)
+                        } else if (nativeFitModel != null && com.pixel.gallery.BuildConfig.NATIVE_GPU_FIT_PROBE &&
+                            !com.pixel.gallery.BuildConfig.NATIVE_EXACT_FIT_PROBE) {
+                            // Diagnostic A/B: the ImageView fits the already sampled bitmap at draw time.
+                            opts.dontTransform()
                         } else {
                             opts.fitCenter()
                         }
@@ -1084,6 +1123,7 @@ internal fun SimpleSubsamplingImageView(
                             imageView.alpha = 1f
                             previewLoaded = true
                             currentOnContentReadyChanged(false)
+                            currentOnContentLoadFailed()
                             android.util.Log.e(
                                 "SimpleSubsampling",
                                 "Preview load failed for $transformStateKey",
@@ -1175,6 +1215,9 @@ internal fun SimpleSubsamplingImageView(
                 val requestManager = Glide.with(context)
                 val startSourceLoad = {
                     if (previewRequestGuard.isCurrent(imageView, transformStateKey)) {
+                        ViewerLoadMetrics.event("FIT_SOURCE_SUBMIT",
+                            "native=${nativeFitModel != null} intermediate=$useIntermediatePreview " +
+                                "noCache=${com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE}", imageKey = transformStateKey)
                         ViewerLoadMetrics.snapshotEvent(
                             "PREVIEW_SOURCE_START",
                             "request=${metricsToken.id} intermediate=$useIntermediatePreview " +
@@ -1185,15 +1228,13 @@ internal fun SimpleSubsamplingImageView(
                             // Match Simple Gallery's local-photo path exactly. Going through the
                             // MediaStore URI selects Glide's QMediaStore loader even though SSIV
                             // already proved that the original file is directly readable.
-                            .load(requestModel)
+                            .load(originalRequestModel)
                             .apply(requestOptions)
                              .listener(previewListener(phase = "FULL_SOURCE"))
                         val nativePreviewRequest = if (nativeFitModel != null) {
-                            fullSourcePreviewRequest.clone()
+                            requestManager.asDrawable().load(nativeFitModel).apply(requestOptions)
                                 .listener(previewListener(phase = "NATIVE_FIT", deferFailureToFallback = true))
-                                .error(requestManager.asDrawable().load(originalRequestModel)
-                                    .apply(requestOptions)
-                                    .listener(previewListener(phase = "PLATFORM_FALLBACK")))
+                                .error(fullSourcePreviewRequest)
                         } else fullSourcePreviewRequest
 
                         val fullPreviewRequest = indexedFitPreviewModel?.let { indexedModel ->
@@ -1203,10 +1244,10 @@ internal fun SimpleSubsamplingImageView(
                                 .apply(
                                     requestOptions.clone()
                                         .diskCacheStrategy(
-                                            if (coldTestMode) DiskCacheStrategy.NONE
+                                            if (coldTestMode || com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE) DiskCacheStrategy.NONE
                                             else DiskCacheStrategy.RESOURCE,
                                         )
-                                        .skipMemoryCache(coldTestMode),
+                                        .skipMemoryCache(coldTestMode || com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE),
                                 )
                                 .listener(
                                     previewListener(
@@ -1222,10 +1263,10 @@ internal fun SimpleSubsamplingImageView(
                                 .withViewerTaskCompression()
                                 .format(DecodeFormat.PREFER_RGB_565)
                                 .diskCacheStrategy(
-                                    if (coldTestMode) DiskCacheStrategy.NONE
+                                    if (coldTestMode || com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE) DiskCacheStrategy.NONE
                                     else DiskCacheStrategy.RESOURCE,
                                 )
-                                .skipMemoryCache(coldTestMode)
+                                .skipMemoryCache(coldTestMode || com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE)
                                 .downsample(DownsampleStrategy.FIT_CENTER)
                                 .priority(Priority.IMMEDIATE)
                                 .override(512)
@@ -1297,7 +1338,7 @@ internal fun SimpleSubsamplingImageView(
                         "intermediate=$useIntermediatePreview model=${requestModel.javaClass.simpleName}",
                     imageKey = transformStateKey,
                 )
-                if (coldTestMode) {
+                if (coldTestMode || com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE) {
                     ViewerLoadMetrics.snapshotEvent(
                         "PREVIEW_CACHE_BYPASS",
                         "request=${metricsToken.id} memory=false disk=false",
@@ -1356,7 +1397,7 @@ internal fun SimpleSubsamplingImageView(
     DisposableEffect(ssivView, transformStateKey) {
         val view = ssivView
         onDispose {
-            view?.snapshotViewState()?.let {
+            view?.snapshotViewState()?.takeUnless { previewOwnsTransform }?.let {
                 transformStateStore.save(transformStateKey, it, "composition-dispose")
             }
             view?.recycle()
@@ -1538,6 +1579,7 @@ internal fun SimpleSubsamplingImageView(
                 // This is a renderer-independent invariant, not a device-specific branch.
                 setMaxTileSize(1024)
                 taskExecutor = tileDecodeExecutor
+                diagnosticNoCache = com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE
                 cacheTaskExecutor = tileCacheWriteExecutor
                 setActiveTileMemoryCache(isActivePage)
                 setTileMemoryCacheEnabled(!coldTestMode)
@@ -1745,7 +1787,7 @@ internal fun SimpleSubsamplingImageView(
                             "SSIV_VIEW_DETACHED",
                             transformStateKey,
                         )
-                        this@ssivView.snapshotViewState()?.let {
+                        this@ssivView.snapshotViewState()?.takeUnless { previewOwnsTransform }?.let {
                             transformStateStore.save(transformStateKey, it, "view-detached")
                         }
                         ViewerLoadMetrics.workReady(

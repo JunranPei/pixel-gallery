@@ -1,0 +1,232 @@
+{
+  "decisions": [
+    {
+      "path": ".gitignore",
+      "disposition": "combined",
+      "candidate_path": ".gitignore",
+      "candidate_blob": "af6bd5b1669ca1016f11f1f9a79c647dd18994f1",
+      "candidate_mode": "100644",
+      "reason": "Preserve local exclusions and deleted extracted/archive files; allow tracked native CMake entrypoints.",
+      "preservation": "Preserve local exclusions and deleted extracted/archive files; allow tracked native CMake entrypoints.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/build.gradle.kts",
+      "disposition": "combined",
+      "candidate_path": "app/build.gradle.kts",
+      "candidate_blob": "2988702f840767d839cab87b2d036b1596d27471",
+      "candidate_mode": "100644",
+      "reason": "Keep production package, branch version suffix, isolated diagnostic IDs, cold-read flag, ABI matrix and uncompressed 16KB native packaging. Add current shared dependencies and diagnostic flags; version 4.3.6.9 / 2086.",
+      "preservation": "Keep production package, branch version suffix, isolated diagnostic IDs, cold-read flag, ABI matrix and uncompressed 16KB native packaging. Add current shared dependencies and diagnostic flags; version 4.3.6.9 / 2086.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/androidTest/kotlin/com/pixel/gallery/integration/QuickSortSafetyInstrumentation.kt",
+      "disposition": "combined",
+      "candidate_path": "app/src/androidTest/kotlin/com/pixel/gallery/integration/QuickSortSafetyInstrumentation.kt",
+      "candidate_blob": "2c0ee55400a9e393edbf7a03d7fdff2922de68a0",
+      "candidate_mode": "100644",
+      "reason": "Keep branch-settings suite registration alongside all shared new diagnostic and interaction suites.",
+      "preservation": "Keep branch-settings suite registration alongside all shared new diagnostic and interaction suites.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/AndroidManifest.xml",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/AndroidManifest.xml",
+      "candidate_blob": "e45812344a93a18aec16ecfbdc522e116fc06169",
+      "candidate_mode": "100644",
+      "reason": "Keep branch-specific launcher policy without documentLaunchMode=always. Include shared playback return activity and current viewer window configuration.",
+      "preservation": "Keep branch-specific launcher policy without documentLaunchMode=always. Include shared playback return activity and current viewer window configuration.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/MainActivity.kt",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/kotlin/com/pixel/gallery/MainActivity.kt",
+      "candidate_blob": "532e7cc995670d5c204d49ceed6f6758acda690a",
+      "candidate_mode": "100644",
+      "reason": "Keep shortcut extras, target routes, task title/icon and original performance-setting collectors; integrate shared lifecycle, viewer recovery and playback/PiP handling.",
+      "preservation": "Keep shortcut extras, target routes, task title/icon and original performance-setting collectors; integrate shared lifecycle, viewer recovery and playback/PiP handling.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/data/repository/MediaRepository.kt",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/kotlin/com/pixel/gallery/data/repository/MediaRepository.kt",
+      "candidate_blob": "78a8f69be959c1d8921db3a11ae97455163cf874",
+      "candidate_mode": "100644",
+      "reason": "Keep index relocation on vault restore and force final MediaStore/Room reconciliation after successful batch transfer; integrate shared media snapshot/membership updates.",
+      "preservation": "Keep index relocation on vault restore and force final MediaStore/Room reconciliation after successful batch transfer; integrate shared media snapshot/membership updates.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/data/repository/SettingsRepository.kt",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/kotlin/com/pixel/gallery/data/repository/SettingsRepository.kt",
+      "candidate_blob": "2c1032234701ad6c70ca8b5beb70080961288f39",
+      "candidate_mode": "100644",
+      "reason": "Keep viewer_test_settings and large_image_cold_test_mode persistence; branch 2 retains custom_shortcuts JSON and add/remove APIs. Combine shared opening, theme, group and collection preferences.",
+      "preservation": "Keep viewer_test_settings and large_image_cold_test_mode persistence; branch 2 retains custom_shortcuts JSON and add/remove APIs. Combine shared opening, theme, group and collection preferences.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/glide/AvesAppGlideModule.kt",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/kotlin/com/pixel/gallery/glide/AvesAppGlideModule.kt",
+      "candidate_blob": "cf414732002187249eabb7031c4e8cd43c0654d8",
+      "candidate_mode": "100644",
+      "reason": "Keep addressable JPEG/PNG preview model registrations while adding shared no-cache diagnostic listeners/policies and retaining native-fit registration.",
+      "preservation": "Keep addressable JPEG/PNG preview model registrations while adding shared no-cache diagnostic listeners/policies and retaining native-fit registration.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/MainScaffold.kt",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/kotlin/com/pixel/gallery/ui/MainScaffold.kt",
+      "candidate_blob": "f1c1123dd1bdd577c0bc89d86fab85c4e5c95997",
+      "candidate_mode": "100644",
+      "reason": "Keep search focus behavior and branch 2 shortcut-manager navigation. Integrate current retained route shell, grid transitions, collection ordering/covers and on-demand album duplicate collection.",
+      "preservation": "Keep search focus behavior and branch 2 shortcut-manager navigation. Integrate current retained route shell, grid transitions, collection ordering/covers and on-demand album duplicate collection.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/settings/PerformanceSettingsScreen.kt",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/kotlin/com/pixel/gallery/ui/settings/PerformanceSettingsScreen.kt",
+      "candidate_blob": "687fc193939fc72a6243dc04e12cfd1a63f941d5",
+      "candidate_mode": "100644",
+      "reason": "Keep the metrics-only cold-read switch and cache-clear Boolean result handling; combine current diagnostics export/listening controls.",
+      "preservation": "Keep the metrics-only cold-read switch and cache-clear Boolean result handling; combine current diagnostics export/listening controls.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/SimpleSubsamplingImageView.kt",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/SimpleSubsamplingImageView.kt",
+      "candidate_blob": "5dfa946aa5fd2b084e17027c69a11fb2199953a5",
+      "candidate_mode": "100644",
+      "reason": "Keep indexed preview/cache probes, direct indexed source, capability revision and phased diagnostics. Combine shared exact-fit preview, transforms and recovery callbacks. Preserve indexed -> native-fit -> platform fallback without duplicate native requests, and combine cold-read/no-cache controls.",
+      "preservation": "Keep indexed preview/cache probes, direct indexed source, capability revision and phased diagnostics. Combine shared exact-fit preview, transforms and recovery callbacks. Preserve indexed -> native-fit -> platform fallback without duplicate native requests, and combine cold-read/no-cache controls.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/ViewerLoadMetrics.kt",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/ViewerLoadMetrics.kt",
+      "candidate_blob": "0c473daa5e5b63b274e4917e9c87f55714b770b5",
+      "candidate_mode": "100644",
+      "reason": "Keep diagnostic phase snapshots and local sampling lifecycle; include shared frame/preview metrics used by current diagnostic tools.",
+      "preservation": "Keep diagnostic phase snapshots and local sampling lifecycle; include shared frame/preview metrics used by current diagnostic tools.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/ViewerScreen.kt",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/ViewerScreen.kt",
+      "candidate_blob": "7ceefd6bdb47df26d7b8b8d46bfe614ffcb05621",
+      "candidate_mode": "100644",
+      "reason": "Keep JPEG addressable index generations, upgrade/rebuild UI, indexed preview models and capability invalidation. Combine current opening handoff, saved zoom/window recovery, PiP and video controls. Cold-read/no-cache guards coexist.",
+      "preservation": "Keep JPEG addressable index generations, upgrade/rebuild UI, indexed preview models and capability invalidation. Combine current opening handoff, saved zoom/window recovery, PiP and video controls. Cold-read/no-cache guards coexist.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/decoders/FastRegionDecoder.kt",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/kotlin/com/pixel/gallery/ui/viewer/decoders/FastRegionDecoder.kt",
+      "candidate_blob": "2eb7504cde7e0c666ce2cf4e123a619823b37ec7",
+      "candidate_mode": "100644",
+      "reason": "Keep v8 index backend capabilities, generation invalidation, stored sample selection, coordinated cold waves and cache-generation locking. Add shared no-cache guards without removing indexed routing.",
+      "preservation": "Keep v8 index backend capabilities, generation invalidation, stored sample selection, coordinated cold waves and cache-generation locking. Add shared no-cache guards without removing indexed routing.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/kotlin/com/pixel/gallery/ui/viewmodel/PhotosViewModel.kt",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/kotlin/com/pixel/gallery/ui/viewmodel/PhotosViewModel.kt",
+      "candidate_blob": "2b0925b3b2c8fd9dfe1dd1f8b30f7f4cd6bfd47b",
+      "candidate_mode": "100644",
+      "reason": "Keep cold-read preference and cache-clear error reporting/cache generation invalidation; branch 2 keeps shortcut flows. Integrate shared collection ordering, covers and diagnostics flows.",
+      "preservation": "Keep cold-read preference and cache-clear error reporting/cache generation invalidation; branch 2 keeps shortcut flows. Integrate shared collection ordering, covers and diagnostics flows.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/res/values-zh-rCN/strings.xml",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/res/values-zh-rCN/strings.xml",
+      "candidate_blob": "6a805737d0c9033d2b560182096ffb4e4ef64803",
+      "candidate_mode": "100644",
+      "reason": "Keep the localized desktop_shortcuts_title and add current shared translated resources without changing encoding.",
+      "preservation": "Keep the localized desktop_shortcuts_title and add current shared translated resources without changing encoding.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "app/src/main/res/values/strings.xml",
+      "disposition": "combined",
+      "candidate_path": "app/src/main/res/values/strings.xml",
+      "candidate_blob": "c385b461c3a518959a81f094223758ac8e238237",
+      "candidate_mode": "100644",
+      "reason": "Keep desktop_shortcuts_title and add all current shared strings without duplicate resource names.",
+      "preservation": "Keep desktop_shortcuts_title and add all current shared strings without duplicate resource names.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "indexed-jxl/src/main/cpp/vendor/libjxl/third_party/brotli/CMakeLists.txt",
+      "disposition": "combined",
+      "candidate_path": "indexed-jxl/src/main/cpp/vendor/libjxl/third_party/brotli/CMakeLists.txt",
+      "candidate_blob": "8d8ddc166b730dc677e361d59c7466b98ffec408",
+      "candidate_mode": "100644",
+      "reason": "Both added CMake entrypoints are semantically identical; use the shared copy, removing only trailing whitespace in one comment.",
+      "preservation": "Both added CMake entrypoints are semantically identical; use the shared copy, removing only trailing whitespace in one comment.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    },
+    {
+      "path": "third_party/ssiv-pixel/src/main/kotlin/com/davemorrissey/labs/subscaleview/SubsamplingScaleImageView.kt",
+      "disposition": "combined",
+      "candidate_path": "third_party/ssiv-pixel/src/main/kotlin/com/davemorrissey/labs/subscaleview/SubsamplingScaleImageView.kt",
+      "candidate_blob": "124ace9508bd5b7f1028fe5393bd3f095d99bf37",
+      "candidate_mode": "100644",
+      "reason": "Keep backend-specific stored sample selection, cache enablement and source-miss wave coordination; combine current lifetime/window behavior and diagnostic cache-disable guard.",
+      "preservation": "Keep backend-specific stored sample selection, cache enablement and source-miss wave coordination; combine current lifetime/window behavior and diagnostic cache-disable guard.",
+      "verification": [
+        "See verification.md for exact build, unit-test and runtime scope."
+      ]
+    }
+  ]
+}

@@ -67,6 +67,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.runningFold
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
@@ -88,6 +92,25 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/**
+ * Chooses the snapshot used to seed a detail page. A matching non-empty live
+ * snapshot always wins; when the live stream is in its transient empty state,
+ * the most recent matching complete snapshot keeps the page mounted.
+ */
+internal fun resolveViewerMediaSnapshot(
+    current: MediaRepository.ViewerMediaSnapshot?,
+    retained: MediaRepository.ViewerMediaSnapshot?,
+    sortKey: String,
+    hiddenFolders: Set<String>,
+): List<MediaEntry>? = sequenceOf(current, retained)
+    .filterNotNull()
+    .firstOrNull {
+        it.sortKey == sortKey &&
+            it.hiddenFolders == hiddenFolders &&
+            it.entries.isNotEmpty()
+    }
+    ?.entries
 
 @Singleton
 class MediaRepository @Inject constructor(
@@ -129,6 +152,13 @@ class MediaRepository @Inject constructor(
     private val mediaMutationMutex = Mutex()
     private val syncMutex = Mutex()
     private val viewerMediaSnapshot = AtomicReference<ViewerMediaSnapshot?>(null)
+    /**
+     * The live MediaStore flow is intentionally allowed to publish an empty
+     * value while it is being rebuilt. Keep the last complete snapshot
+     * separately so a new Activity/ViewModel can seed a detail page without
+     * first mounting it with an empty list.
+     */
+    private val lastNonEmptyViewerMediaSnapshot = AtomicReference<ViewerMediaSnapshot?>(null)
     private val moveJournalLock = Any()
     @Volatile private var mediaMutationInProgress = false
 
@@ -189,10 +219,17 @@ class MediaRepository @Inject constructor(
         }
     }
 
-    val allEntries: StateFlow<List<MediaEntry>> = combine(
-        readRefreshes.refreshes(mediaDao.observeAllEntriesChanges()).coalesceMediaInvalidations().map { mediaDao.getAllEntriesPaged() },
+    internal val loadedEntries: StateFlow<List<MediaEntry>?> = combine(
+        readRefreshes.refreshes(mediaDao.observeAllEntriesChanges()).coalesceMediaInvalidations()
+            .runningFold(emptyList<MediaEntry>()) { previous, _ ->
+                mediaDao.getAllEntriesPagedReusing(previous)
+            }.drop(1)
+            // Keep combine and StateFlow on the same object generation after an
+            // unchanged Room refresh, rather than retaining two full libraries.
+            .distinctUntilChanged(),
         settingsRepository.excludedFolders
     ) { entries, excluded ->
+        com.pixel.gallery.utils.GroupWorkProbe.hit("media_exclusion_filter")
         entries.filter { entry ->
             !entry.path.contains("/PixelGallery-QuickSortUndo/") && !excluded.any { entry.path.isInsideMediaFolder(it) }
         }
@@ -203,18 +240,27 @@ class MediaRepository @Inject constructor(
     }.stateIn(
         scope = repositoryScope,
         started = SharingStarted.Eagerly,
-        initialValue = emptyList()
+        initialValue = null
     )
+
+    val allEntries: StateFlow<List<MediaEntry>> = loadedEntries.filterNotNull()
+        .stateIn(repositoryScope, SharingStarted.Eagerly, emptyList())
 
     internal fun cachedViewerMediaSnapshot(
         sortKey: String,
         hiddenFolders: Set<String>,
-    ): List<MediaEntry>? = viewerMediaSnapshot.get()?.takeIf {
-        it.sortKey == sortKey && it.hiddenFolders == hiddenFolders
-    }?.entries
+    ): List<MediaEntry>? = resolveViewerMediaSnapshot(
+        current = viewerMediaSnapshot.get(),
+        retained = lastNonEmptyViewerMediaSnapshot.get(),
+        sortKey = sortKey,
+        hiddenFolders = hiddenFolders,
+    )
 
     internal fun cacheViewerMediaSnapshot(snapshot: ViewerMediaSnapshot) {
         viewerMediaSnapshot.set(snapshot)
+        if (snapshot.entries.isNotEmpty()) {
+            lastNonEmptyViewerMediaSnapshot.set(snapshot)
+        }
     }
 
     /** Reads the post-sync Room snapshot without waiting for the UI StateFlow to re-emit. */
@@ -1619,6 +1665,16 @@ class MediaRepository @Inject constructor(
         val capturePreserved = finalTimes.third?.takeIf { it > 0L } == originalTaken
         if (!capturePreserved) throw IOException("Capture timestamp changed during final verification")
         val newId = targetUri.lastPathSegment?.toLongOrNull() ?: throw IOException("Destination media ID is unavailable")
+        if (com.pixel.gallery.ui.viewer.ViewerMemoryDiagnostics.isEnabled) {
+            com.pixel.gallery.ui.viewer.ViewerMemoryDiagnostics.event(
+                "MOVE_VIEWER_IDENTITY",
+                "oldId=${checkpoint.source.contentId} newId=$newId " +
+                    "oldModified=${checkpoint.source.dateModifiedMillis} fileModified=${checkpoint.originalModifiedMillis} " +
+                    "providerModified=${finalTimes.second * 1000L} " +
+                    "oldPath=${checkpoint.source.path} newPath=${checkpoint.targetPath}",
+                imageKey = "media:$newId:${checkpoint.originalModifiedMillis}",
+            )
+        }
         syncMutex.withLock {
             if (!relocatePersistentIndexes(checkpoint.source.path, checkpoint.targetPath)) {
                 throw IOException("Moved file is verified but its viewing index needs recovery: ${checkpoint.targetPath}")

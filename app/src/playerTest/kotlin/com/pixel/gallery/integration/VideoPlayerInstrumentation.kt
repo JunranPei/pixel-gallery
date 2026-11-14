@@ -5,11 +5,17 @@ import android.app.Instrumentation
 import android.os.Bundle
 
 class VideoPlayerInstrumentation : Instrumentation() {
-    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); start() }
+    private var suite: String? = null
+    override fun onCreate(arguments: Bundle?) { suite = arguments?.getString("suite"); super.onCreate(arguments); start() }
     override fun onStart() {
         val result = Bundle()
         try {
-            result.putString("stream", "\n" + VideoPlayerChecks(this).exercise() + "\n")
+            val report = when (suite) {
+                "motion-power" -> MotionPowerChecks(this).exercise()
+                "pip" -> VideoPipControlChecks(this).exercise()
+                else -> VideoPlayerChecks(this).exercise()
+            }
+            result.putString("stream", "\n$report\n")
             finish(Activity.RESULT_OK, result)
         } catch (error: Throwable) {
             result.putString("stream", error.stackTraceToString())
