@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.*
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,7 +38,10 @@ fun TrashScreen(
     gridState: LazyGridState = rememberLazyGridState(),
     viewModel: PhotosViewModel = hiltViewModel()
 ): GalleryPageContent {
-    val gridColumns by viewModel.gridColumns.collectAsState()
+    val gridColumns by viewModel.trashGridColumns.collectAsState()
+    LaunchedEffect(items.isEmpty()) {
+        if (items.isEmpty()) gridState.scrollToItem(0)
+    }
 
     return GalleryPage(
         topBar = {
@@ -89,7 +93,7 @@ fun TrashScreen(
                     onSelectionChange = onSelectionChange,
                     onToggleSelection = onToggleSelection,
                     columns = gridColumns,
-                    onColumnsChange = { viewModel.setGridColumns(it) },
+                    onColumnsChange = { viewModel.setPageGridColumns("trash", it) },
                     state = gridState
                 )
             }

@@ -27,6 +27,7 @@ internal fun GlideViewerFallback(
     isVisiblePage: Boolean,
     modifier: Modifier = Modifier,
     onContentReadyChanged: (Boolean) -> Unit = {},
+    onContentLoadFailed: () -> Unit = {},
     transformStateStore: ViewerTransformStateStore? = null,
     onClick: () -> Unit = {}
 ) {
@@ -55,6 +56,7 @@ internal fun GlideViewerFallback(
         val fitHeightFraction = (imageHeight * fitScale / containerHeight).coerceIn(0f, 1f)
         var imageView by remember { mutableStateOf<ImageView?>(null) }
         val currentOnContentReadyChanged by rememberUpdatedState(onContentReadyChanged)
+        val currentOnContentLoadFailed by rememberUpdatedState(onContentLoadFailed)
 
         DisposableEffect(imagePath, dateModifiedMillis, isVisiblePage, imageView) {
             val view = imageView
@@ -63,7 +65,7 @@ internal fun GlideViewerFallback(
                 val request = Glide.with(view)
                     .load(imagePath)
                     .withViewerTaskCompression()
-                    .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+                    .diskCacheStrategy(com.pixel.gallery.glide.DiagnosticCachePolicy.disk(DiskCacheStrategy.RESOURCE))
                     .fitCenter()
                     .listener(object : com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable> {
                         override fun onLoadFailed(
@@ -73,6 +75,7 @@ internal fun GlideViewerFallback(
                             isFirstResource: Boolean,
                         ): Boolean {
                             currentOnContentReadyChanged(false)
+                            currentOnContentLoadFailed()
                             return false
                         }
 

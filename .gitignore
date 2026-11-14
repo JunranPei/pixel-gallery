@@ -52,3 +52,5 @@ build_apks/
 *.txt
 
 
+# Native build entrypoints must be available in clean checkouts.
+!CMakeLists.txt

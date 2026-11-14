@@ -28,6 +28,25 @@ import com.pixel.gallery.model.TransferSummary
 import com.pixel.gallery.model.ThemeMode
 import javax.inject.Inject
 
+/**
+ * MediaStore rebuilds can publish an empty list for a short interval. Do not
+ * pass that transient value to the viewer: it would replace the active page
+ * with the empty branch and make the renderer disappear for a frame. A real
+ * empty result is still delivered after the short settling window.
+ */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal fun retainViewerMediaSnapshots(
+    source: Flow<MediaRepository.ViewerMediaSnapshot>,
+    emptyDelayMillis: Long = 350L,
+): Flow<MediaRepository.ViewerMediaSnapshot> = source.transformLatest { snapshot ->
+    if (snapshot.entries.isNotEmpty()) {
+        emit(snapshot)
+    } else {
+        kotlinx.coroutines.delay(emptyDelayMillis)
+        emit(snapshot)
+    }
+}
+
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PhotosViewModel @Inject constructor(
@@ -96,14 +115,13 @@ class PhotosViewModel @Inject constructor(
     private data class OrderedMedia(val entries: List<MediaEntry>, val sort: PhotoSortOrder)
 
     private val orderedMedia = resumedState.flatMapLatest { resumed ->
-        if (!resumed) emptyFlow() else combine(allPhotos, hiddenFolders, photoSortOrder) { all, hidden, sort ->
-            val visible = all.filter { entry -> hidden.none { entry.path.isInsideMediaFolder(it) } }
-            OrderedMedia(sortMedia(visible, sort), sort)
+        if (!resumed) emptyFlow() else combine(repository.loadedEntries.filterNotNull(), hiddenFolders, photoSortOrder) { all, hidden, sort ->
+            OrderedMedia(SharedMediaPhotoLists.cache.get(all, hidden, sort), sort)
         }
     }.flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, OrderedMedia(emptyList(), PhotoSortOrder.DATE_DESC))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val photos: StateFlow<List<MediaEntry>> = orderedMedia.map { it.entries }
+    val photos: StateFlow<List<MediaEntry>> = orderedMedia.filterNotNull().map { it.entries }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /**
@@ -118,16 +136,18 @@ class PhotosViewModel @Inject constructor(
         hiddenFolders = hiddenFolders.value,
     ).orEmpty()
 
-    val viewerPhotos: StateFlow<List<MediaEntry>> = combine(
+    private val viewerMediaSnapshots: Flow<MediaRepository.ViewerMediaSnapshot> = combine(
         allPhotos,
         hiddenFolders,
         photoSortOrder,
     ) { all, hidden, sort ->
-        val visible = all.filter { entry -> hidden.none { entry.path.isInsideMediaFolder(it) } }
-        val ordered = if (sort == PhotoSortOrder.DATE_DESC) visible else sortMedia(visible, sort)
+        val ordered = SharedMediaPhotoLists.cache.get(all, hidden,
+            sort.takeUnless { it == PhotoSortOrder.DATE_DESC })
         MediaRepository.ViewerMediaSnapshot(ordered, sort.name, hidden)
     }
         .flowOn(Dispatchers.Default)
+
+    val viewerPhotos: StateFlow<List<MediaEntry>> = retainViewerMediaSnapshots(viewerMediaSnapshots)
         .onEach(repository::cacheViewerMediaSnapshot)
         .map { it.entries }
         .stateIn(viewModelScope, SharingStarted.Eagerly, initialViewerPhotos())
@@ -139,7 +159,7 @@ class PhotosViewModel @Inject constructor(
     // Hidden browsing uses the original records without exposing them to normal
     // library, label, favourite or transfer-destination lists.
     val hiddenPhotos: StateFlow<List<MediaEntry>> = combine(allPhotos, hiddenFolders) { entries, hidden ->
-        entries.filter { entry -> hidden.any { entry.path.isInsideMediaFolder(it) } }
+        SharedMediaPhotoLists.cache.get(entries, hidden, hiddenOnly = true)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -258,7 +278,7 @@ class PhotosViewModel @Inject constructor(
         _transferUiState.value = TransferUiState()
     }
 
-    fun groupMedia(entries: List<MediaEntry>, columns: Int = 3, sortOrder: PhotoSortOrder = PhotoSortOrder.DATE_DESC): List<GridItem> {
+    fun groupMedia(entries: List<MediaEntry>, columns: Int = 4, sortOrder: PhotoSortOrder = PhotoSortOrder.DATE_DESC): List<GridItem> {
         // Album, favourites, trash and vault all pass through here. Sorting here
         // prevents date headers from being generated against a different order.
         val sortedEntries = sortMedia(entries, sortOrder)
@@ -269,29 +289,37 @@ class PhotosViewModel @Inject constructor(
     }
 
     val gridColumns: StateFlow<Int> = settingsRepository.gridColumns
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 3)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 4)
 
     val albumGridColumns: StateFlow<Int> = settingsRepository.albumGridColumns
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 2)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 4)
+
+    fun pageGridColumns(page: String, default: Int = 4) = settingsRepository.pageGridColumns(page, default)
+    fun setPageGridColumns(page: String, value: Int) {
+        viewModelScope.launch { settingsRepository.setPageGridColumns(page, value) }
+    }
+    val favouritesGridColumns = pageGridColumns("favourites").stateIn(viewModelScope, SharingStarted.Eagerly, 4)
+    val trashGridColumns = pageGridColumns("trash").stateIn(viewModelScope, SharingStarted.Eagerly, 4)
+    val vaultGridColumns = pageGridColumns("vault").stateIn(viewModelScope, SharingStarted.Eagerly, 4)
 
     val moveSheetColumns: StateFlow<Int> = settingsRepository.moveSheetColumns
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 3)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 4)
 
     val labelSheetColumns: StateFlow<Int> = settingsRepository.labelSheetColumns
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 3)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 4)
 
     val quickSortSheetColumns: StateFlow<Int> = settingsRepository.quickSortSheetColumns
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 3)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 4)
 
     internal val browsingIndex: StateFlow<MediaBrowseIndex> = combine(
-        orderedMedia, gridColumns.map { it >= 6 }.distinctUntilChanged(), browseTimeZone,
+        orderedMedia.filterNotNull(), gridColumns.map { it >= 6 }.distinctUntilChanged(), browseTimeZone,
     ) { media, monthly, zone -> Triple(media, monthly, zone) }.mapLatest { (media, monthly, zone) ->
         withContext(Dispatchers.Default) {
             val taskContext = coroutineContext
-            MediaBrowseIndex.build(media.entries, if (monthly) 6 else 3, media.sort,
+            SharedMediaBrowseIndexes.cache.getOrBuild(media.entries, if (monthly) 6 else 3, media.sort,
                 timeZone = java.util.TimeZone.getTimeZone(zone), checkCancelled = { taskContext.ensureActive() })
         }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, MediaBrowseIndex.Empty)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, MediaBrowseIndex.Unloaded)
 
     val groupedPhotos: StateFlow<List<GridItem>> = browsingIndex.map {
         it.library[com.pixel.gallery.model.MediaTypeFilter.ALL].media.gridItems
@@ -304,7 +332,7 @@ class PhotosViewModel @Inject constructor(
     }.mapLatest { (media, monthly, zone) ->
         withContext(Dispatchers.Default) {
             val taskContext = coroutineContext
-            MediaBrowseIndex.build(sortMedia(media.entries, media.sort), if (monthly) 6 else 3, media.sort,
+            SharedMediaBrowseIndexes.cache.getOrBuild(sortMedia(media.entries, media.sort), if (monthly) 6 else 3, media.sort,
                 timeZone = java.util.TimeZone.getTimeZone(zone), checkCancelled = { taskContext.ensureActive() })
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, MediaBrowseIndex.Empty)
@@ -313,7 +341,7 @@ class PhotosViewModel @Inject constructor(
         if (resumed) repository.favourites else emptyFlow()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val groupedFavourites: StateFlow<List<GridItem>> = combine(favourites, gridColumns, photoSortOrder) { media, cols, sort ->
+    val groupedFavourites: StateFlow<List<GridItem>> = combine(favourites, favouritesGridColumns, photoSortOrder) { media, cols, sort ->
         groupMedia(media, cols, sort)
     }
         .flowOn(kotlinx.coroutines.Dispatchers.Default)
@@ -323,7 +351,7 @@ class PhotosViewModel @Inject constructor(
         if (resumed) repository.trash else emptyFlow()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val groupedTrashedMedia: StateFlow<List<GridItem>> = combine(trashedMedia, gridColumns, trashSortOrder) { media, cols, sort ->
+    val groupedTrashedMedia: StateFlow<List<GridItem>> = combine(trashedMedia, trashGridColumns, trashSortOrder) { media, cols, sort ->
         groupTrashMedia(media, cols, sort)
     }
         .flowOn(kotlinx.coroutines.Dispatchers.Default)
@@ -333,7 +361,7 @@ class PhotosViewModel @Inject constructor(
         if (resumed) repository.vaultEntries else emptyFlow()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val groupedVaultEntries: StateFlow<List<GridItem>> = combine(vaultEntries, gridColumns, photoSortOrder) { media, cols, sort ->
+    val groupedVaultEntries: StateFlow<List<GridItem>> = combine(vaultEntries, vaultGridColumns, photoSortOrder) { media, cols, sort ->
         groupMedia(media, cols, sort)
     }
         .flowOn(kotlinx.coroutines.Dispatchers.Default)
@@ -342,8 +370,16 @@ class PhotosViewModel @Inject constructor(
     val startupAtAlbums: StateFlow<Boolean> = settingsRepository.startupAtAlbums
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    val viewerOpeningEffect = settingsRepository.viewerOpeningEffect
+    fun setViewerOpeningEffect(value: com.pixel.gallery.model.ViewerOpeningEffect) {
+        viewModelScope.launch { settingsRepository.setViewerOpeningEffect(value) }
+    }
+
     val showFullAlbumNames: StateFlow<Boolean> = settingsRepository.showFullAlbumNames
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    val manualColor = settingsRepository.manualColor.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    fun setManualColor(value: Int) { viewModelScope.launch { settingsRepository.setManualColor(value) } }
 
     val materialYou: StateFlow<Boolean> = settingsRepository.materialYou
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
@@ -390,8 +426,10 @@ class PhotosViewModel @Inject constructor(
         }
     }
 
-    val albums: StateFlow<List<Album>> = combine(browsingIndex, albumSortOrder) { index, sort ->
-        index.library[com.pixel.gallery.model.MediaTypeFilter.ALL].albums(sort)
+    val albums: StateFlow<List<Album>> = combine(browsingIndex, albumSortOrder, settingsRepository.collectionCovers) { index, sort, covers ->
+        com.pixel.gallery.utils.GroupWorkProbe.hit("album_covers_rebuild")
+        val library = index.library[com.pixel.gallery.model.MediaTypeFilter.ALL]
+        com.pixel.gallery.model.applyAlbumCovers(library.albums(sort), library.media.photos, covers)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -412,8 +450,8 @@ class PhotosViewModel @Inject constructor(
     val hiddenAlbums: StateFlow<List<Album>> = combine(
         allPhotos,
         settingsRepository.hiddenFolderRoots,
-        albumSortOrder
-    ) { all, hidden, sort ->
+        albumSortOrder, settingsRepository.collectionCovers
+    ) { all, hidden, sort, covers ->
         // Saved roots must remain manageable even when empty or not indexed.
         // Keep the exact saved path so Unhide removes the matching setting.
         val grouped = hidden.map { root ->
@@ -426,7 +464,7 @@ class PhotosViewModel @Inject constructor(
                 lastModified = entries.maxOfOrNull { it.chronologicalTimestamp() } ?: 0L,
             )
         }
-        AlbumSorter.shared.sortAlbums(grouped, sort)
+        com.pixel.gallery.model.applyAlbumCovers(AlbumSorter.shared.sortAlbums(grouped, sort), all, covers)
     }
     .flowOn(kotlinx.coroutines.Dispatchers.Default)
     .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

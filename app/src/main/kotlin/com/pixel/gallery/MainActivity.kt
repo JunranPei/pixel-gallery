@@ -81,6 +81,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private val showNotificationAccess = mutableStateOf(false)
+    private var restoredWindowDrawGate: com.pixel.gallery.ui.viewer.RestoredWindowDrawGate? = null
 
     private val viewModel: PhotosViewModel by viewModels()
 
@@ -114,12 +115,17 @@ class MainActivity : FragmentActivity() {
         _intentSenderLauncher = intentSenderLauncher
         
         enableEdgeToEdge()
+        if (savedInstanceState != null) {
+            restoredWindowDrawGate = com.pixel.gallery.ui.viewer.RestoredWindowDrawGate(window.decorView)
+        }
         
         setContent {
             val currentConfiguration = androidx.compose.ui.platform.LocalConfiguration.current
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalConfiguration provides (videoPipConfiguration ?: currentConfiguration),
+                com.pixel.gallery.ui.viewer.LocalRestoredWindowDrawGate provides restoredWindowDrawGate,
             ) {
+            val manualColor by viewModel.manualColor.collectAsState(initial = 0)
             val materialYou by viewModel.materialYou.collectAsState(initial = true)
             val showFullAlbumNames by viewModel.showFullAlbumNames.collectAsState()
             val themeMode by viewModel.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
@@ -129,7 +135,7 @@ class MainActivity : FragmentActivity() {
                 ThemeMode.DARK -> true
                 ThemeMode.SYSTEM -> systemDarkTheme
             }
-            PixelGalleryTheme(darkTheme = darkTheme, dynamicColor = materialYou) {
+            PixelGalleryTheme(darkTheme = darkTheme, dynamicColor = materialYou, manualColor = manualColor) {
                 Surface(
                     modifier = Modifier.fillMaxSize()
                 ) {
@@ -138,7 +144,7 @@ class MainActivity : FragmentActivity() {
                     ) {
                         MainScaffold()
                     }
-                    if (showNotificationAccess.value) {
+                    com.pixel.gallery.ui.components.PopupPresence(showNotificationAccess.value) {
                         GalleryDialog(
                             onDismissRequest = { showNotificationAccess.value = false },
                             title = { Text(stringResource(R.string.dialog_notifications_title)) },
@@ -264,6 +270,8 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
+        restoredWindowDrawGate?.dispose()
+        restoredWindowDrawGate = null
         super.onDestroy()
         android.util.Log.e("GalleryLifecycle", "MainActivity.onDestroy(hashCode=${hashCode()})")
         traceLifecycle(
@@ -298,6 +306,9 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun traceLifecycle(name: String, detail: String) {
+        if (com.pixel.gallery.ui.viewer.ViewerMemoryDiagnostics.isEnabled) {
+            com.pixel.gallery.ui.viewer.ViewerMemoryDiagnostics.event(name, "task=$taskId $detail")
+        }
         ViewerLoadMetrics.event(name, detail)
     }
 

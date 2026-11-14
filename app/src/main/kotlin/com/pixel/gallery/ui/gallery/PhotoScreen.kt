@@ -7,6 +7,7 @@ import com.pixel.gallery.ui.GalleryHeader
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
@@ -107,6 +108,9 @@ fun PhotoScreen(
     gridState: LazyGridState = rememberLazyGridState(),
     quickSort: QuickSortUiConfig? = null,
     onToggleQuickSort: () -> Unit = {},
+    onSetCover: () -> Unit = {},
+    coverPicking: Boolean = false,
+    columnsPageOverride: String? = null,
     initialMediaType: MediaTypeFilter = MediaTypeFilter.ALL,
     isForeground: Boolean = true,
     selectionMode: Boolean = selectedIds.isNotEmpty(),
@@ -114,7 +118,8 @@ fun PhotoScreen(
     isHiddenAlbum: Boolean = false,
 ): GalleryPageContent {
     val browsingIndex by (if (isHiddenAlbum) viewModel.hiddenBrowsingIndex else viewModel.browsingIndex).collectAsState()
-    val gridColumns by viewModel.gridColumns.collectAsState()
+    val columnsPage = columnsPageOverride ?: "${if (isHiddenAlbum) "hidden-album" else "album"}:$albumName"
+    val gridColumns by remember(columnsPage, viewModel) { viewModel.pageGridColumns(columnsPage) }.collectAsState(initial = 4)
     val photoSortOrder by viewModel.photoSortOrder.collectAsState()
     var showSortDialog by remember { mutableStateOf(false) }
     var searchMode by rememberSaveable(albumName) { mutableStateOf(false) }
@@ -149,7 +154,11 @@ fun PhotoScreen(
     } else if (albumResult.mediaType == mediaType && albumResult.query == normalizedSearchQuery) {
         albumResult.media
     } else MediaBrowseResult()
-    val displayedAlbumItems = visibleMedia.gridItems
+    val displayedAlbumItems by key(albumName, visibleMedia.photos, gridColumns >= 6, photoSortOrder) {
+        produceState<List<GridItem>>(emptyList()) {
+            value = withContext(Dispatchers.Default) { viewModel.groupMedia(visibleMedia.photos, gridColumns, photoSortOrder) }
+        }
+    }
     val displayedAlbumPhotos = visibleMedia.photos
     LaunchedEffect(albumName, displayedAlbumPhotos) {
         onAlbumPhotosChanged(displayedAlbumPhotos)
@@ -211,10 +220,12 @@ fun PhotoScreen(
                         }
                     },
                     actions = {
-                        GalleryOverflowButton(
+                        if (!coverPicking) GalleryOverflowButton(
                             expanded = showMenu,
                             onExpandedChange = { showMenu = it },
                         ) {
+                        GalleryMenuRow(stringResource(R.string.collection_settings), Icons.Outlined.Edit,
+                            onClick = { showMenu = false; onSetCover() })
                             MediaTypeMenuSection(mediaType) { type ->
                                 showMenu = false
                                 if (type != mediaType) {
@@ -285,7 +296,7 @@ fun PhotoScreen(
                 bottomPadding = if (quickSort != null) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp,
                 items = displayedAlbumItems,
                 gridContextKey = Triple(normalizedSearchQuery, mediaType, photoSortOrder),
-                positionLabels = visibleMedia.positionLabels,
+
                 onNavigateToViewer = { id ->
                     // Publish this exact displayed snapshot before the parent opens its viewer.
                     onAlbumPhotosChanged(displayedAlbumPhotos)
@@ -296,7 +307,7 @@ fun PhotoScreen(
                 onSelectionChange = onSelectionChange,
                 onToggleSelection = onToggleSelection,
                 columns = gridColumns,
-                onColumnsChange = { viewModel.setGridColumns(it) },
+                onColumnsChange = { viewModel.setPageGridColumns(columnsPage, it) },
                 state = gridState,
                 emptyMessage = if (normalizedSearchQuery.isNotEmpty()) {
                     stringResource(R.string.album_no_matching_files)
@@ -317,11 +328,7 @@ fun PhotoScreen(
             )
         }
 
-        AnimatedVisibility(
-            visible = showSortDialog,
-            enter = fadeIn(animationSpec = tween(200)) + scaleIn(initialScale = 0.92f, animationSpec = tween(200)),
-            exit = fadeOut(animationSpec = tween(150)) + scaleOut(targetScale = 0.92f, animationSpec = tween(150))
-        ) {
+        run {
             val currentCriterion = when (photoSortOrder) {
                 PhotoSortOrder.DATE_DESC, PhotoSortOrder.DATE_ASC -> "DATE"
                 PhotoSortOrder.NAME_DESC, PhotoSortOrder.NAME_ASC -> "NAME"

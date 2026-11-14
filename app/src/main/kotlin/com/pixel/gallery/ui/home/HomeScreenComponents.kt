@@ -1,5 +1,8 @@
 package com.pixel.gallery.ui.home
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -98,7 +101,7 @@ fun PhotosScreen(
     selectedIds: Set<Long> = emptySet(),
     onSelectionChange: (Set<Long>) -> Unit = {},
     onToggleSelection: (Long) -> Unit = {},
-    columns: Int = 3,
+    columns: Int = 4,
     onColumnsChange: (Int) -> Unit = {},
     bottomPadding: Dp = 0.dp,
     state: LazyGridState = rememberLazyGridState(),
@@ -108,12 +111,15 @@ fun PhotosScreen(
     selectionMode: Boolean = selectedIds.isNotEmpty(),
     gridContextKey: Any? = null,
     retainMovedItems: Boolean = false,
+    scrollbarBottomPadding: Dp = bottomPadding,
 ) {
     val ordinaryMove = com.pixel.gallery.ui.quicksort.LocalMoveGridPresentation.current
     val retainedSelectionMode = com.pixel.gallery.ui.quicksort.LocalMediaSelectionMode.current
     val presentationSession = quickSort?.sessionKey ?: ordinaryMove?.sessionKey
     val holdBatches = quickSort != null || ordinaryMove != null
-    var sessionSlots by remember(presentationSession, holdBatches, gridContextKey) { mutableStateOf(items) }
+    var sessionSlots by remember(presentationSession, holdBatches, gridContextKey) {
+        mutableStateOf(if (holdBatches) items else emptyList())
+    }
     SideEffect { if (holdBatches && sessionSlots.isEmpty() && items.isNotEmpty()) sessionSlots = items }
     var isFastScrolling by remember { mutableStateOf(false) }
     var isScrollbarDragging by remember { mutableStateOf(false) }
@@ -159,6 +165,8 @@ fun PhotosScreen(
     val dockHeight = with(LocalDensity.current) { dockHeightPx.toDp() }
     val effectiveBottomPadding = bottomPadding + (quickSort?.dockBottomInset ?: 0.dp) +
         com.pixel.gallery.ui.quicksort.LocalSelectionPanelInset.current
+    val effectiveScrollbarBottomPadding = scrollbarBottomPadding + (quickSort?.dockBottomInset ?: 0.dp) +
+        com.pixel.gallery.ui.quicksort.LocalSelectionPanelInset.current
     val gridSidePadding = 4.dp
     val gridSidePaddingPx = with(LocalDensity.current) { gridSidePadding.roundToPx().toFloat() }
     val movingIds = remember(heldItems.ids, presentation?.pendingIds) { heldItems.ids + presentation?.pendingIds.orEmpty() }
@@ -168,7 +176,7 @@ fun PhotosScreen(
     }
     val quickSortBusy = quickSort != null && quickSortGestures.busy
     val idsByIndex = remember(displayedItems, quickSort != null) {
-        if (quickSort != null) displayedItems.map { (it as? GridItem.Photo)?.entry?.contentId } else emptyList()
+        if (quickSort != null) PhotoGridItemIds(displayedItems) else emptyList()
     }
     SideEffect { quickSortGestures.scrollbarDragging = isScrollbarDragging }
 
@@ -212,6 +220,16 @@ fun PhotosScreen(
         { index: Int -> scrollbarPositionLabels.getOrNull(index) }
     }
 
+    val restoredGrid = com.pixel.gallery.ui.viewer.LocalRestoredGridContent.current
+    SideEffect {
+        if (restoredGrid?.isWaiting == true) restoredGrid.presentedData = items
+        if (restoredGrid?.isWaiting == true) restoredGrid.visibleImageCount = {
+            val layout = state.layoutInfo
+            if (layout.totalItemsCount != displayedItems.size || layout.viewportSize.height == 0 ||
+                (displayedItems.isNotEmpty() && layout.visibleItemsInfo.isEmpty())) null
+            else layout.visibleItemsInfo.count { displayedItems.getOrNull(it.index) is GridItem.Photo }
+        }
+    }
     Box(modifier = Modifier.fillMaxSize()
         .then(if (quickSort != null) Modifier.clipToBounds() else Modifier)
         .then(if (quickSort != null) Modifier.quickSortGestureArbitration(quickSortGestures) else Modifier)
@@ -300,35 +318,23 @@ fun PhotosScreen(
             ) { index ->
                 when (val item = displayedItems[index]) {
                     is GridItem.Header -> {
-                        val headerPhotos = remember(item, displayedItems) {
-                            val photos = mutableListOf<Long>()
-                            for (i in index + 1 until displayedItems.size) {
-                                val nextItem = displayedItems[i]
-                                if (nextItem is GridItem.Header) break
-                                if (nextItem is GridItem.Photo) photos.add(nextItem.entry.contentId)
-                            }
-                            photos
+                        val headerPhotos = remember(index, displayedItems) {
+                            PhotoGridHeaderRange(displayedItems, index)
                         }
-                        val selectableHeaderPhotos = headerPhotos.filterNot { it in reservedIds }
-                        val isHeaderSelected = selectableHeaderPhotos.isNotEmpty() && selectableHeaderPhotos.all { selectedIds.contains(it) }
+                        val isHeaderSelected = remember(headerPhotos, selectedIds, reservedIds) {
+                            headerPhotos.isSelected(selectedIds, reservedIds)
+                        }
                         val isSelectionMode = selectionMode || retainedSelectionMode || quickSort != null
-                        val onHeaderClick = remember(isHeaderSelected, selectedIds, selectableHeaderPhotos, quickSortBusy, reservedIds) {
-                            {
-                                if (!quickSortBusy) {
-                                    if (isHeaderSelected) {
-                                        onSelectionChange(selectedIds - selectableHeaderPhotos.toSet() - reservedIds)
-                                    } else {
-                                        onSelectionChange((selectedIds + selectableHeaderPhotos.toSet()) - reservedIds)
-                                    }
-                                }
-                            }
-                        }
                         
                         DateHeader(
                             title = item.title,
                             isSelectionMode = isSelectionMode,
                             isSelected = isHeaderSelected,
-                            onToggleSelection = onHeaderClick
+                            onToggleSelection = {
+                                if (!quickSortBusy) {
+                                    onSelectionChange(headerPhotos.toggleSelection(selectedIds, reservedIds))
+                                }
+                            }
                         )
                     }
                     is GridItem.Photo -> {
@@ -394,7 +400,7 @@ fun PhotosScreen(
                 .align(Alignment.CenterEnd)
                 .padding(
                     top = if (quickSort?.dockTop == true) dockHeight + 16.dp else 0.dp,
-                    bottom = effectiveBottomPadding + if (quickSort != null && !quickSort.dockTop) dockHeight + 24.dp else 0.dp,
+                    bottom = effectiveScrollbarBottomPadding + if (quickSort != null && !quickSort.dockTop) dockHeight + 24.dp else 0.dp,
                 ),
             positionLabelProvider = scrollbarPositionLabelProvider,
             onDragStateChanged = { isScrollbarDragging = it }
@@ -430,6 +436,12 @@ fun PhotoTile(
     onLongClick: (() -> Unit)? = null
 ) {
     val thumbnailAnchor = Modifier.viewerThumbnailAnchor(media.viewerTransitionKey(), ExpressiveShapes.GridCornerRadius)
+    val thumbnailListener = com.pixel.gallery.ui.viewer.rememberViewerThumbnailListener(media.viewerTransitionKey())
+    val transitionRegistry = com.pixel.gallery.ui.viewer.LocalViewerTransitions.current
+    val open = {
+        if (!isSelectionMode) transitionRegistry?.captureOpening(media.viewerTransitionKey())
+        onClick()
+    }
     val isVideo = remember(media.sourceMimeType) { media.sourceMimeType.startsWith("video/") }
     val context = LocalContext.current
     val model = remember(media.uri, media.sourceMimeType, media.sizeBytes,
@@ -449,7 +461,7 @@ fun PhotoTile(
     val signatureKey = remember(media.dateModifiedMillis) {
         ObjectKey(media.dateModifiedMillis)
     }
-    val transform = remember(signatureKey) {
+    val transform = remember(signatureKey, thumbnailListener) {
         { requestBuilder: com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> ->
             requestBuilder
                 // Keep the cached 200 px resource untransformed. Compose still
@@ -457,9 +469,10 @@ fun PhotoTile(
                 // same cached pixels with ContentScale.Fit.
                 .dontTransform()
                 .format(DecodeFormat.PREFER_RGB_565)
-                .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+                .diskCacheStrategy(com.pixel.gallery.glide.DiagnosticCachePolicy.disk(DiskCacheStrategy.RESOURCE))
                 .signature(signatureKey)
                 .override(200)
+                .addListener(thumbnailListener)
         }
     }
     val formattedDuration = remember(media.durationMillis) {
@@ -517,7 +530,7 @@ fun PhotoTile(
             isSelected = isSelected,
             isSelectionMode = isSelectionMode,
             transform = transform,
-            onClick = onClick,
+            onClick = open,
             onLongClick = onLongClick
         )
     } else {
@@ -532,7 +545,7 @@ fun PhotoTile(
             isSelected = false,
             isSelectionMode = false,
             transform = transform,
-            onClick = onClick,
+            onClick = open,
             onLongClick = onLongClick
         )
     }
@@ -554,6 +567,7 @@ fun PhotoTileContent(
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val restoredRequest = com.pixel.gallery.ui.viewer.rememberRestoredThumbnailRequest(model, transform)
     Box(
         modifier = modifier
             .aspectRatio(1f)
@@ -573,8 +587,8 @@ fun PhotoTileContent(
             model = model,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-            requestBuilderTransform = transform
+            modifier = Modifier.fillMaxSize().then(restoredRequest.modifier),
+            requestBuilderTransform = restoredRequest.transform
         )
         
         // Selection overlay
@@ -665,7 +679,7 @@ fun AlbumsScreen(
     selectedPaths: Set<String> = emptySet(),
     selectionMode: Boolean = false,
     onToggleAlbumSelection: (String) -> Unit = {},
-    columns: Int = 2,
+    columns: Int = 4,
     onColumnsChange: (Int) -> Unit = {},
     showHeaderButtons: Boolean = true,
     emptyMessage: String? = null,
@@ -731,7 +745,7 @@ fun AlbumCoverCard(
     coverUri: String?,
     coverModifiedMillis: Long,
     onClick: () -> Unit,
-    columns: Int = 2,
+    columns: Int = 4,
     enabled: Boolean = true,
     selected: Boolean = false,
     selectionMode: Boolean = false,
@@ -740,8 +754,16 @@ fun AlbumCoverCard(
     coverSizeBytes: Long? = null,
     coverRotationDegrees: Int = 0,
     emptyIcon: ImageVector = Icons.Outlined.Folder,
+    coverInset: androidx.compose.ui.unit.Dp = 0.dp,
     coverShape: androidx.compose.ui.graphics.Shape = ExpressiveShapes.ExtraLargeIncreased,
     titleMaxLines: Int = Int.MAX_VALUE,
+    coverContent: (@Composable BoxScope.() -> Unit)? = null,
+    coverBackground: Color? = null,
+    coverBorder: BorderStroke? = null,
+    coverBadge: (@Composable BoxScope.() -> Unit)? = null,
+    onClickLabel: String? = null,
+    onDoubleClick: (() -> Unit)? = null,
+    showCaption: Boolean = true,
     captionContent: @Composable ColumnScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -770,26 +792,20 @@ fun AlbumCoverCard(
         { requestBuilder: com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> ->
             requestBuilder
                 .format(DecodeFormat.PREFER_RGB_565)
-                .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+                .diskCacheStrategy(com.pixel.gallery.glide.DiagnosticCachePolicy.disk(DiskCacheStrategy.RESOURCE))
                 .signature(signatureKey)
                 .override(200)
                 .thumbnail(requestBuilder.clone().sizeMultiplier(0.1f))
         }
     }
 
-    val titleStyle = when (columns) {
-        1 -> EmphasizedTypography.TitleLarge
-        2 -> EmphasizedTypography.TitleLarge
-        3 -> MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-        else -> EmphasizedTypography.LabelLarge
+    val titleStyle = when {
+        columns <= 4 -> EmphasizedTypography.LabelLarge
+        columns == 5 -> EmphasizedTypography.LabelLarge.copy(fontSize = 12.sp, lineHeight = 16.sp)
+        else -> EmphasizedTypography.LabelLarge.copy(fontSize = 11.sp, lineHeight = 14.sp)
     }
-
-    val subtitleStyle = when (columns) {
-        1 -> MaterialTheme.typography.bodyMedium
-        2 -> MaterialTheme.typography.bodyMedium
-        3 -> MaterialTheme.typography.bodySmall
-        else -> MaterialTheme.typography.labelSmall
-    }
+    val subtitleStyle = if (columns <= 4) MaterialTheme.typography.labelSmall
+        else MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp)
 
     val spacerHeight = when (columns) {
         1, 2 -> 12.dp
@@ -836,6 +852,8 @@ fun AlbumCoverCard(
             indication = null,
             enabled = enabled,
             onClick = onClick,
+            onClickLabel = onClickLabel,
+            onDoubleClick = onDoubleClick,
             onLongClick = onLongClick
         )
     ) {
@@ -843,6 +861,7 @@ fun AlbumCoverCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .padding(coverInset)
                 .graphicsLayer {
                     scaleX = coverScale
                     scaleY = coverScale
@@ -850,26 +869,30 @@ fun AlbumCoverCard(
                     shape = animatedCoverShape
                 }
                 .background(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    color = coverBackground ?: MaterialTheme.colorScheme.surfaceVariant,
                     shape = animatedCoverShape
                 )
-                .clip(animatedCoverShape),
+                .clip(animatedCoverShape)
+                .then(if (coverBorder != null) Modifier.border(coverBorder, animatedCoverShape) else Modifier),
             contentAlignment = Alignment.Center
         ) {
-            if (coverUri != null) {
+            if (coverContent != null) {
+                coverContent()
+            } else if (coverUri != null) {
+                val restoredRequest = com.pixel.gallery.ui.viewer.rememberRestoredThumbnailRequest(model, transform)
                 GlideImage(
                     model = model,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                    requestBuilderTransform = transform
+                    modifier = Modifier.fillMaxSize().then(restoredRequest.modifier),
+                    requestBuilderTransform = restoredRequest.transform
                 )
             } else {
                 Icon(
                     imageVector = emptyIcon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(if (columns <= 2) 56.dp else 36.dp)
+                    modifier = Modifier.size(when (columns) { 1, 2 -> 56.dp; 3 -> 36.dp; 4 -> 28.dp; else -> 20.dp })
                 )
             }
             if (selectedOverlayAlpha > 0f) {
@@ -916,9 +939,10 @@ fun AlbumCoverCard(
                     )
                 }
             }
+            coverBadge?.invoke(this)
         }
-        Spacer(Modifier.height(spacerHeight))
-        Column(modifier = Modifier.fillMaxWidth().heightIn(min = captionMinHeight)) {
+        if (showCaption) Spacer(Modifier.height(spacerHeight))
+        if (showCaption) Column(modifier = Modifier.fillMaxWidth().heightIn(min = captionMinHeight)) {
             Text(
                 text = title,
                 style = titleStyle,
