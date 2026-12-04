@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gallery_dock_transfer">Move or copy to</string>
+    <string name="gallery_dock_transfer_short">Transfer</string>
+    <string name="gallery_dock_labels_short">Labels</string>
+    <string name="gallery_dock_pin">Pin</string>
+    <string name="gallery_dock_unpin">Unpin</string>
+    <string name="gallery_dock_hide">Hide</string>
+    <string name="gallery_dock_expand">Expand</string>
+    <string name="gallery_dock_collapse">Collapse</string>
+    <string name="gallery_dock_sort_group">Sort group albums</string>
+    <string name="gallery_dock_remove_label">Remove label</string>
+    <string name="gallery_dock_unlock">Move out of Locked Folder</string>
+    <string name="gallery_dock_unlock_short">Move out</string>
+</resources>

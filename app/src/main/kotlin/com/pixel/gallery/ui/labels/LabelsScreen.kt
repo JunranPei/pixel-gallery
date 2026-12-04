@@ -5,7 +5,7 @@ import com.pixel.gallery.ui.GalleryPageContent
 import com.pixel.gallery.ui.GalleryHeader
 
 import com.pixel.gallery.ui.components.GalleryDialog
-import com.pixel.gallery.ui.components.AlbumSelectionTopBar
+import com.pixel.gallery.ui.components.albumSelectionBar
 import androidx.activity.compose.BackHandler
 import com.pixel.gallery.ui.components.ConfirmationReminder
 import androidx.compose.foundation.layout.*
@@ -113,7 +113,7 @@ fun LabelsScreen(
     return GalleryPage(
         topBar = {
             if (selectionMode) {
-                AlbumSelectionTopBar(
+                albumSelectionBar(
                     count = selectedIds.size,
                     enabled = !isSaving,
                     onClear = { selectedIds = emptySet() },
@@ -121,7 +121,7 @@ fun LabelsScreen(
                     renameDescription = stringResource(R.string.collection_settings),
                     onRename = { selectedIds.singleOrNull()?.let(onSetCover) },
                     onDelete = if (labels.any { it.label.id in selectedIds && it.label.isSystem }) null else ({ deletingLabels = labels.filter { it.label.id in selectedIds }.map { it.label } }),
-                )
+                ).header(showActions = true)
             } else {
             GalleryHeader(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),

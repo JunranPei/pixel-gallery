@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -23,6 +25,8 @@ import com.pixel.gallery.R
 import com.pixel.gallery.ui.theme.EmphasizedTypography
 import com.pixel.gallery.ui.theme.ExpressiveShapes
 import com.pixel.gallery.ui.viewer.excludeViewerGestures
+
+internal val LocalDockSheetProgress = staticCompositionLocalOf<MutableFloatState?> { null }
 
 /** Shared half-page selection surface for Label, Move/Copy and Quick Sort. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,6 +51,20 @@ fun SelectionBottomSheet(
     var pullOffset by remember { mutableFloatStateOf(0f) }
     var pullReturn by remember { mutableStateOf<Job?>(null) }
     var closing by remember { mutableStateOf(false) }
+    val dockProgress = LocalDockSheetProgress.current
+    val popupMotion = LocalPopupMotion.current
+    var heightPx by remember { mutableIntStateOf(0) }
+    if (dockProgress != null) {
+        LaunchedEffect(dockProgress, popupMotion) {
+            snapshotFlow {
+                val presence = popupMotion?.displayedFraction ?: 1f
+                presence - pullOffset / heightPx.coerceAtLeast(1).toFloat()
+            }.collect { dockProgress.floatValue = it.coerceIn(0f, 1f) }
+        }
+        DisposableEffect(dockProgress) {
+            onDispose { dockProgress.floatValue = 0f }
+        }
+    }
     LaunchedEffect(expandRequest) {
         if (expandRequest > 0) {
             pullReturn?.cancel()
@@ -68,7 +86,8 @@ fun SelectionBottomSheet(
         val headerColor = MaterialTheme.colorScheme.surfaceContainerLow
         Surface(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .popupMotion(androidx.compose.ui.graphics.TransformOrigin(.5f, 1f))
+                .popupMotion(androidx.compose.ui.graphics.TransformOrigin(.5f, 1f),
+                    slideFromBottom = dockProgress != null)
                 .height(collapsed + (open - collapsed) * panel.fraction)
                 .graphicsLayer { translationY = pullOffset }
                 .excludeViewerGestures()
@@ -76,7 +95,11 @@ fun SelectionBottomSheet(
                     // Own blank areas too; child controls still receive the complete gesture.
                     awaitPointerEventScope { while (true) awaitPointerEvent() }
                 }
-                .onGloballyPositioned { onPanelHeightChange(with(density) { it.size.height.toDp() }) },
+                .onSizeChanged { if (dockProgress != null) heightPx = it.height }
+                .onGloballyPositioned {
+                    onPanelHeightChange(with(density) { it.size.height.toDp() })
+                    if (dockProgress != null && it.size.height > 0) popupMotion?.sheetPlaced = true
+                },
             shape = ExpressiveShapes.ExtraLargeIncreased,
             color = headerColor,
             shadowElevation = 6.dp,

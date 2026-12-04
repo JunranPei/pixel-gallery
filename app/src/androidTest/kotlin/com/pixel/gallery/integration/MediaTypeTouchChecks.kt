@@ -133,7 +133,11 @@ internal class MediaTypeTouchChecks(private val instrumentation: Instrumentation
             // Select all must operate on the filtered pair, excluding both hidden images.
             longPress(tiles().first())
             await("selection starts") { find("1 selected") != null }
-            click(context.getString(R.string.select_all))
+            val selectAll = context.getString(R.string.select_all)
+            check(find(selectAll) == null)
+            click("More")
+            await("select all in overflow") { find(selectAll) != null }
+            click(selectAll)
             await("only videos selected") { find("2 selected") != null }
             snapshot("album-select-all-videos")
             click("Clear selection")

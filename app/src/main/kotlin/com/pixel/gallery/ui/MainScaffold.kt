@@ -47,7 +47,7 @@ import com.pixel.gallery.model.resolveCollectionCover
 import com.pixel.gallery.ui.home.PhotosScreen
 import com.pixel.gallery.ui.home.AlbumsScreen
 import com.pixel.gallery.ui.home.AlbumRenameDialog
-import com.pixel.gallery.ui.components.AlbumSelectionTopBar
+import com.pixel.gallery.ui.components.albumSelectionBar
 import com.pixel.gallery.ui.settings.SettingsScreen
 import com.pixel.gallery.ui.gallery.FavouritesScreen
 import com.pixel.gallery.ui.gallery.TrashScreen
@@ -66,7 +66,14 @@ import com.pixel.gallery.ui.theme.EmphasizedTypography
 import com.pixel.gallery.ui.components.DeleteConfirmDialog
 import com.pixel.gallery.ui.components.GalleryNavigationState
 import com.pixel.gallery.ui.components.GalleryNavigationTab
-import com.pixel.gallery.ui.components.RevealGalleryNavigation
+import com.pixel.gallery.ui.components.GalleryBottomDock
+import com.pixel.gallery.ui.components.GalleryDockAction
+import com.pixel.gallery.ui.components.GalleryDockContent
+import com.pixel.gallery.ui.components.GalleryDockHeight
+import com.pixel.gallery.ui.components.GalleryDockMargin
+import com.pixel.gallery.ui.components.GallerySelectionBar
+import com.pixel.gallery.ui.components.LocalDockSheetProgress
+import com.pixel.gallery.ui.components.galleryDockAction
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -113,8 +120,6 @@ import com.pixel.gallery.model.isInsideMediaFolder
 import com.pixel.gallery.ui.components.GalleryOverflowButton
 import com.pixel.gallery.ui.components.GalleryMenuRow
 import com.pixel.gallery.ui.components.shareMedia
-import com.pixel.gallery.ui.components.MediaCollectionSelectionTopBar
-import com.pixel.gallery.ui.components.MediaCollectionTopBarAction
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.outlined.FileCopy
@@ -157,8 +162,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-// Height of the toolbar + gap, used to pad content so last items aren't hidden
-private val FloatingBarHeight = 80.dp
+private val Screen.hasGalleryDock: Boolean
+    get() = when (this) {
+        Screen.Home, Screen.HiddenAlbums, Screen.LockedFolder, Screen.Favourites, Screen.Trash,
+        is Screen.Photo, is Screen.Label -> true
+        else -> false
+    }
 private const val HomeHeaderSwipeDistanceFraction = 0.2f
 private const val HomeHeaderSwipeVelocityInWidthsPerSecond = 1.25f
 private const val HomeSearchDebounceMillis = 80L
@@ -521,6 +530,9 @@ private fun MainScaffoldContent(
     var labelEditorFromGrid by rememberSaveable { mutableStateOf(false) }
     var gridTransferSession by rememberSaveable { mutableStateOf<String?>(null) }
     var selectionPanelHeight by remember { mutableStateOf(0.dp) }
+    val labelDockProgress = remember { mutableFloatStateOf(0f) }
+    val transferDockProgress = remember { mutableFloatStateOf(0f) }
+    val albumGroupDockProgress = remember { mutableFloatStateOf(0f) }
     val moveSheetColumns by photosViewModel.moveSheetColumns.collectAsState()
     val labelSheetColumns by photosViewModel.labelSheetColumns.collectAsState()
     val quickSortSheetColumns by photosViewModel.quickSortSheetColumns.collectAsState()
@@ -984,7 +996,7 @@ private fun MainScaffoldContent(
     }
 
     val updateSelection = { ids: Set<Long> ->
-        selectedIds = ids - quickQueue.reservedIds
+        selectedIds = if (quickQueue.reservedIds.isEmpty()) ids else ids - quickQueue.reservedIds
     }
 
     var showMenu by remember { mutableStateOf(false) }
@@ -1069,8 +1081,8 @@ private fun MainScaffoldContent(
     } ?: currentScreen
     val contentBottomPadding = if (quickSortEnabled) {
         navBarPadding
-    } else if (contentPaddingScreen == Screen.Home || contentPaddingScreen == Screen.HiddenAlbums || contentPaddingScreen == Screen.LockedFolder) {
-        FloatingBarHeight + 16.dp + navBarPadding
+    } else if (contentPaddingScreen.hasGalleryDock) {
+        GalleryDockHeight + GalleryDockMargin + 16.dp + navBarPadding
     } else {
         navBarPadding + 16.dp
     }
@@ -1087,9 +1099,10 @@ private fun MainScaffoldContent(
         }
     }
 
-    val selectedEntries = remember(selectedIds, allPhotos, hiddenPhotos, trash, vault) {
+    val selectedEntries by lazy(LazyThreadSafetyMode.NONE) {
         if (selectedIds.isEmpty()) emptyList() else
-            (allPhotos + hiddenPhotos + trash + vault).filter { selectedIds.contains(it.contentId) }
+            sequenceOf(allPhotos, hiddenPhotos, trash, vault).flatten()
+                .filter { it.contentId in selectedIds }.toList()
     }
     val selectedTrashEntries = remember(selectedIds, trash) { trash.filter { it.contentId in selectedIds } }
     val selectedVaultEntries = remember(selectedIds, vault) { vault.filter { it.contentId in selectedIds } }
@@ -1246,7 +1259,7 @@ private fun MainScaffoldContent(
                         flingBehavior = PagerDefaults.flingBehavior(homePagerState, snapAnimationSpec = GalleryMotion.navigation()),
                         beyondViewportPageCount = 1,
                         modifier = Modifier.fillMaxSize(),
-                        userScrollEnabled = !selectionMode && !albumSelectionMode && !quickSortEnabled
+                        userScrollEnabled = !selectionMode && !albumSelectionMode && selectedCollection == null && !quickSortEnabled
                     ) { page ->
                         CompositionLocalProvider(com.pixel.gallery.ui.viewer.LocalRestoredGridContent provides restoredHomeGrids?.get(page)) {
                         when (page) {
@@ -1440,7 +1453,12 @@ private fun MainScaffoldContent(
                         label = labelEntries.find { it.id == labelId }, items = routeGroupedLabelPhotos,
                         selectedIds = selectedIds, selectionMode = selectionMode, columns = labelColumns, gridState = labelState,
                         onBack = navigateBack,
-                        onNavigateToViewer = { id -> navigateToStack(navigationStack + Screen.Viewer(id, Screen.ViewerSource.Label, labelId = labelId)) },
+                        onNavigateToViewer = { id, type, query ->
+                            navigateToStack(navigationStack + Screen.Viewer(
+                                id, Screen.ViewerSource.Label, labelId = labelId, mediaType = type, searchQuery = query,
+                            ))
+                        },
+                        bottomPadding = contentBottomPadding,
                         onSelectionChange = updateSelection, onToggleSelection = toggleSelection,
                         onColumnsChange = { photosViewModel.setPageGridColumns("label:$labelId", it) },
                         quickSort = quickSortConfig, onToggleQuickSort = toggleQuickSort,
@@ -1455,36 +1473,38 @@ private fun MainScaffoldContent(
                 }
                 Screen.Favourites -> FavouritesScreen(
                     onBack = navigateBack,
-                    onNavigateToViewer = { id ->
+                    onNavigateToViewer = { id, type ->
                         ViewerLoadMetrics.entryRequested(
                             context.applicationContext,
                             id,
                             Screen.ViewerSource.Favourites.name,
                             favourites.size,
                         )
-                        navigateToStack(navigationStack + Screen.Viewer(id, Screen.ViewerSource.Favourites))
+                        navigateToStack(navigationStack + Screen.Viewer(id, Screen.ViewerSource.Favourites, mediaType = type))
                     },
                     selectedIds = selectedIds,
                     onSelectionChange = updateSelection,
                     onToggleSelection = toggleSelection,
+                    bottomPadding = contentBottomPadding,
                     items = groupedFavourites,
                     gridState = favouritesGridState
                 )
                 Screen.Trash -> TrashScreen(
                     onBack = navigateBack,
                     onSort = { showTrashSortDialog = true },
-                    onNavigateToViewer = { id ->
+                    onNavigateToViewer = { id, type ->
                         ViewerLoadMetrics.entryRequested(
                             context.applicationContext,
                             id,
                             Screen.ViewerSource.Trash.name,
                             trash.size,
                         )
-                        navigateToStack(navigationStack + Screen.Viewer(id, Screen.ViewerSource.Trash))
+                        navigateToStack(navigationStack + Screen.Viewer(id, Screen.ViewerSource.Trash, mediaType = type))
                     },
                     selectedIds = selectedIds,
                     onSelectionChange = updateSelection,
                     onToggleSelection = toggleSelection,
+                    bottomPadding = contentBottomPadding,
                     items = groupedTrash,
                     gridState = trashGridState
                 )
@@ -1593,7 +1613,8 @@ private fun MainScaffoldContent(
                                 context.getString(R.string.duplicate_scope_album, albumName),
                             )
                         },
-                        gridState = albumState
+                        gridState = albumState,
+                        bottomPadding = contentBottomPadding,
                     )
                 }
                 is Screen.Viewer -> error("Viewer is prepared separately")
@@ -1615,332 +1636,263 @@ private fun MainScaffoldContent(
     LaunchedEffect(mixedAlbumSelection) {
         if (mixedAlbumSelection) { showAlbumGroupPicker = false; selectionPanelHeight = 0.dp }
     }
-    val selectionHeader: GalleryHeaderSpec? = run {
+    val routeMediaFilter = routePages.getValue(baseScreenIndex).mediaFilter
+    val clearMediaSelection: () -> Unit = {
+        selectedIds = emptySet()
+        quickSortEnabled = false
+        showQuickTargets = false
+        showLabelEditor = false
+        labelEditorFromGrid = false
+        gridTransferSession = null
+        showSelectionMenu = false
+    }
+    LaunchedEffect(selectionMode) {
+        if (!selectionMode) showSelectionMenu = false
+    }
+    val selectionBar: GallerySelectionBar? = when {
 
-            if (selectedCollection != null) {
-                val chosen = selectedCollection!!
-                val groupMedia = if (chosen.key.startsWith("group:")) groupCoverCandidates[chosen.key.removePrefix("group:")].orEmpty()
-                    else {
-                        val labelId = chosen.key.removePrefix("label:").toLongOrNull()
-                        val ids = labelMemberships.filter { it.labelId == labelId }.mapTo(hashSetOf()) { it.contentId }
-                        coverVisibleMedia.filter { it.contentId in ids }
-                    }
-                AlbumSelectionTopBar(count = 1, onClear = { selectedCollection = null },
-                    collectionTitle = chosen.title,
-                    onPin = if (chosen.key.startsWith("group:")) null else ({ albumGroupsViewModel.pinRows(orderingRows, setOf(chosen.key)) }),
-                    pinned = orderingRows.firstOrNull { it.key == chosen.key }?.let { chosen.key in albumGrouping.orderState(it.orderScope()).pinned } == true,
-                    onSort = if (chosen.key.startsWith("group:")) ({ groupSortScope = chosen.key.removePrefix("group:"); showAlbumSortDialog = true }) else null,
-                    groupExpanded = chosen.key.removePrefix("group:") !in albumGrouping.collapsedIds,
-                    onToggleGroup = if (chosen.key.startsWith("group:")) ({
-                        if (pickingCover) pickingCover = false
-                        albumGroupsViewModel.toggle(chosen.key.removePrefix("group:"))
-                    }) else null,
-                    renameDescription = stringResource(R.string.collection_settings),
-                    onRename = { coversViewModel.clearError(); coverTarget = selectedCollection },
-                    onAddToGroup = chosen.key.takeIf { groupingEnabled && canGroupAlbumSelection(selectedAlbumPaths.size, 1) && it.startsWith("label:") && it != labelCoverKey(com.pixel.gallery.data.local.entity.FAVOURITES_LABEL_ID) }?.removePrefix("label:")?.toLongOrNull()?.let { labelId ->
-                        { labelGroupSelection = setOf(labelId); clearLabelGroupSelection = { selectedCollection = null }; sheetExpandRequest++; showAlbumGroupPicker = true }
-                    },
-                    findDuplicatesLabel = stringResource(R.string.duplicate_find_group),
-                    canFindDuplicates = groupMedia.size > 1,
-                    onFindDuplicates = { duplicateViewModel.start(groupMedia, DeduplicationScope.ALL_FILES, chosen.title) },
-                    extraMenu = {
-                        val group = albumGrouping.groups.firstOrNull { groupCoverKey(it.id) == chosen.key }
-                        if (group != null) com.pixel.gallery.ui.components.GalleryMenuRow(
-                            stringResource(R.string.album_group_dissolve), androidx.compose.material.icons.Icons.Outlined.FolderOff,
-                            onClick = { dissolvingCollection = group })
-                        if (chosen.key == groupCoverKey(com.pixel.gallery.model.LABELS_ALBUM_GROUP))
-                            com.pixel.gallery.ui.components.GalleryMenuRow(stringResource(R.string.album_group_manage), androidx.compose.material.icons.Icons.Outlined.Label,
-                                onClick = { selectedCollection = null; navigateToStack(navigationStack + Screen.Labels) })
-                    })
-            } else if (albumSelectionMode) {
-                AlbumSelectionTopBar(
-                    count = selectedAlbumPaths.size + selectedLabelAlbumIds.size,
-                    onPin = if (currentScreen == Screen.Home) ({ albumGroupsViewModel.pinRows(orderingRows,
-                        selectedAlbumPaths.map { "album:$it" }.toSet() + selectedLabelAlbumIds.map { "label:$it" }) }) else null,
-                    pinned = orderingRows.filter { it.album?.path in selectedAlbumPaths || it.label?.label?.id in selectedLabelAlbumIds }
-                        .let { chosen -> chosen.isNotEmpty() && chosen.all { it.key in albumGrouping.orderState(it.orderScope()).pinned } },
-                    onAddToGroup = if (groupingEnabled && currentScreen == Screen.Home && canGroupAlbumSelection(selectedAlbumPaths.size, selectedLabelAlbumIds.size)) ({
-                        labelGroupSelection = selectedLabelAlbumIds.takeIf { it.isNotEmpty() }?.toSet()
-                        clearLabelGroupSelection = if (selectedLabelAlbumIds.isNotEmpty()) ({ selectedLabelAlbumIds = emptySet() }) else null
-                        sheetExpandRequest++; showAlbumGroupPicker = true
-                    }) else null,
-                    onClear = { selectedAlbumPaths = emptySet(); selectedLabelAlbumIds = emptySet() },
-                    renameDescription = stringResource(R.string.collection_settings),
-                    onRename = {
-                        selectedLabelAlbumIds.singleOrNull()?.let(openLabelCover)
-                        selectedAlbumPaths.singleOrNull()?.let { path ->
-                            coversViewModel.clearError()
-                            coverTarget = CoverTarget(albumCoverKey(path), java.io.File(path).name, currentScreen == Screen.HiddenAlbums)
-                        }
-                    },
-                    onHide = if (selectedLabelAlbumIds.isEmpty()) ({
-                        selectedAlbumPaths.forEach(photosViewModel::addHiddenFolder)
-                        selectedAlbumPaths = emptySet()
-                    }) else null,
-                    onUnhide = if (currentScreen == Screen.HiddenAlbums) ({
-                        photosViewModel.removeHiddenFolders(selectedAlbumPaths)
-                        selectedAlbumPaths = emptySet()
-                    }) else null,
-                    onExclude = if (selectedLabelAlbumIds.isEmpty()) ({
-                        selectedAlbumPaths.forEach(photosViewModel::addExcludedFolder)
-                        selectedAlbumPaths = emptySet()
-                    }) else null,
-                    canFindDuplicates = true,
-                    onFindDuplicates = {
-                        val source = if (currentScreen == Screen.HiddenAlbums) hiddenPhotos else allPhotos
-                        val hiddenSelection = currentScreen == Screen.HiddenAlbums
-                        val paths = selectedAlbumPaths.toSet()
-                        val labelIds = selectedLabelAlbumIds.toSet()
-                        val memberships = labelMemberships
-                        duplicateViewModel.startResolved(
-                            DeduplicationScope.ALL_FILES,
-                            context.getString(R.string.duplicate_scope_selected_albums),
-                        ) {
-                            val mediaIds = memberships.asSequence().filter { it.labelId in labelIds }
-                                .map { it.contentId }.toHashSet()
-                            com.pixel.gallery.model.collectSelectedAlbumMedia(source, paths, mediaIds, hiddenSelection)
-                        }
-                    },
-                )
-            } else if (selectionMode) {
-                if (baseScreen == Screen.Trash || baseScreen == Screen.LockedFolder) {
-                    val currentMediaIds = if (baseScreen == Screen.Trash) {
-                        trash.mapTo(linkedSetOf()) { it.contentId }
-                    } else {
-                        vault.mapTo(linkedSetOf()) { it.contentId }
-                    }
-                    val allSelected = currentMediaIds.isNotEmpty() && currentMediaIds.all { it in selectedIds }
-                    val collectionActions = buildList {
-                        add(
-                            MediaCollectionTopBarAction(
-                                icon = Icons.Filled.CheckCircle,
-                                label = stringResource(if (allSelected) R.string.deselect_all else R.string.select_all),
-                                enabled = currentMediaIds.isNotEmpty(),
-                                onClick = {
-                                    updateSelection(if (allSelected) emptySet() else currentMediaIds)
-                                },
-                            ),
-                        )
-                        if (baseScreen == Screen.Trash) {
-                            add(
-                                MediaCollectionTopBarAction(
-                                    icon = Icons.Outlined.RestoreFromTrash,
-                                    label = "Restore",
-                                    onClick = {
-                                        photosViewModel.restoreMediaBulk(selectedTrashEntries.map { it.uri })
-                                        selectedIds = emptySet()
-                                    },
-                                ),
-                            )
-                            add(
-                                MediaCollectionTopBarAction(
-                                    icon = Icons.Default.Delete,
-                                    label = "Delete permanently",
-                                    onClick = {
-                                        isDeletePermanentlyConfirm = true
-                                        showDeleteConfirmDialog = true
-                                    },
-                                ),
-                            )
-                        } else {
-                            add(
-                                MediaCollectionTopBarAction(
-                                    icon = Icons.Default.Share,
-                                    label = "Share",
-                                    enabled = selectedVaultEntries.isNotEmpty(),
-                                    onClick = { shareMedia(context, selectedVaultEntries) },
-                                ),
-                            )
-                            add(
-                                MediaCollectionTopBarAction(
-                                    icon = Icons.Outlined.LockOpen,
-                                    label = "Move out of Locked Folder",
-                                    enabled = !isVaultRestoreRunning && selectedVaultEntries.isNotEmpty(),
-                                    showProgress = isVaultRestoreRunning,
-                                    onClick = {
-                                        val idsToRestore = selectedVaultEntries.map { it.contentId }
-                                        isVaultRestoreRunning = true
-                                        photosViewModel.restoreFromVaultBulk(idsToRestore) { result ->
-                                            isVaultRestoreRunning = false
-                                            selectedIds = result.failedIds.toSet()
-                                            val message = buildString {
-                                                append("Moved ${result.restoredIds.size} item")
-                                                if (result.restoredIds.size != 1) append('s')
-                                                append(" out of Locked Folder")
-                                                if (result.failedIds.isNotEmpty()) {
-                                                    append("; ${result.failedIds.size} failed")
-                                                }
-                                            }
-                                            messages.show(message)
-                                        }
-                                    },
-                                ),
-                            )
-                            add(
-                                MediaCollectionTopBarAction(
-                                    icon = Icons.Default.Delete,
-                                    label = "Delete permanently",
-                                    enabled = !isVaultDeleteRunning && selectedVaultEntries.isNotEmpty(),
-                                    showProgress = isVaultDeleteRunning,
-                                    onClick = {
-                                        isDeletePermanentlyConfirm = true
-                                        showDeleteConfirmDialog = true
-                                    },
-                                ),
-                            )
-                        }
-                    }
-                    MediaCollectionSelectionTopBar(
-                        count = selectedIds.size,
-                        onClear = {
-                            selectedIds = emptySet()
-                            quickSortEnabled = false
-                            showQuickTargets = false
-                            showLabelEditor = false
-                            labelEditorFromGrid = false
-                            gridTransferSession = null
-                        },
-                        actions = collectionActions,
-                        overflowExpanded = showSelectionMenu,
-                        onOverflowExpandedChange = { showSelectionMenu = it },
-                    ) {
-                        if (baseScreen == Screen.Trash) {
-                            GalleryMenuRow("Sort Bin", Icons.AutoMirrored.Filled.Sort, accented = true, onClick = {
-                                showSelectionMenu = false
-                                showTrashSortDialog = true
-                            })
-                        } else {
-                            GalleryMenuRow("Sort Locked Files", Icons.AutoMirrored.Filled.Sort, accented = true, onClick = {
-                                showSelectionMenu = false
-                                showPhotoSortDialog = true
-                            })
-                        }
-                    }
-                } else {
-                    GalleryHeader(
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = headerColor),
-                        title = { com.pixel.gallery.ui.components.SelectedCountBadge(selectedIds.size) },
-                        navigationIcon = {
-                            IconButton(onClick = {
-                            selectedIds = emptySet()
-                            quickSortEnabled = false
-                            showQuickTargets = false
-                            showLabelEditor = false
-                            labelEditorFromGrid = false
-                            gridTransferSession = null
-                        }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear selection")
-                            }
-                        },
-                        actions = {
-                            Row(
-                                // Keep each IconButton's 48dp touch target while reducing
-                                // the visual center-to-center spacing to 40dp.
-                                horizontalArrangement = Arrangement.spacedBy((-8).dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                            if (baseScreen is Screen.Photo) {
-                                val albumKey = if (baseScreen.hiddenAlbum) "hidden:${baseScreen.albumName}" else baseScreen.albumName
-                                val currentMediaIds = albumPhotoLists[albumKey]
-                                    .orEmpty()
-                                    .map { it.contentId }
-                                    .filterNot { it in quickQueue.reservedIds }
-                                    .toSet()
-                                val isAlbumFullySelected = currentMediaIds.isNotEmpty() &&
-                                    currentMediaIds.all { it in selectedIds }
-                                IconButton(
-                                    enabled = currentMediaIds.isNotEmpty(),
-                                    onClick = {
-                                        updateSelection(if (isAlbumFullySelected) emptySet() else currentMediaIds)
-                                    },
-                                ) {
-                                    Icon(
-                                        Icons.Filled.CheckCircle,
-                                        contentDescription = stringResource(
-                                            if (isAlbumFullySelected) R.string.deselect_all else R.string.select_all
-                                        ),
-                                    )
-                                }
-                            }
-                            if (baseScreen is Screen.Label) {
-                                IconButton(
-                                    enabled = selectedIds.isNotEmpty() && !labelsSaving,
-                                    onClick = {
-                                        labelsViewModel.removeMediaFromLabel(baseScreen.labelId, selectedIds) {
-                                            selectedIds = emptySet()
-                                        }
-                                    },
-                                ) {
-                                    Icon(Icons.Outlined.LabelOff, contentDescription = "Remove from label")
-                                }
-                                GalleryOverflowButton(
-                                    expanded = showSelectionMenu,
-                                    onExpandedChange = { showSelectionMenu = it },
-                                ) {
-                                    if (!quickSortEnabled) GalleryMenuRow(
-                                        stringResource(R.string.qs_start), Icons.AutoMirrored.Outlined.DriveFileMove, accented = true,
-                                        onClick = { showSelectionMenu = false; toggleQuickSort() },
-                                    )
-                                    GalleryMenuRow("Sort Photos", Icons.AutoMirrored.Filled.Sort, accented = true, onClick = {
-                                        showSelectionMenu = false
-                                        showPhotoSortDialog = true
-                                    })
-                                }
-                            } else {
-                                IconButton(enabled = selectedEntries.isNotEmpty(), onClick = {
-                                    shareMedia(context, selectedEntries)
-                                }) {
-                                    Icon(Icons.Default.Share, contentDescription = "Share")
-                                }
-
-                                IconButton(enabled = selectedEntries.isNotEmpty(), onClick = {
-                                    photosViewModel.clearTransferState()
-                                    showLabelEditor = false
-                                    quickSortEnabled = false
-                                    showQuickTargets = false
-                                    selectionPanelHeight = 0.dp
-                                    sheetExpandRequest++
-                                    if (gridTransferSession == null) gridTransferSession = java.util.UUID.randomUUID().toString()
-                                }) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_transfer_to_folder),
-                                        contentDescription = "Move or copy to"
-                                    )
-                                }
-
-                                IconButton(enabled = selectedEntries.isNotEmpty(), onClick = {
-                                    isDeletePermanentlyConfirm = false
-                                    showDeleteConfirmDialog = true
-                                }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete")
-                                }
-                                GalleryOverflowButton(
-                                    expanded = showSelectionMenu,
-                                    onExpandedChange = { showSelectionMenu = it },
-                                ) {
-                                    if (!quickSortEnabled && (baseScreen == Screen.Home || baseScreen is Screen.Photo)) GalleryMenuRow(
-                                        stringResource(R.string.qs_start), Icons.AutoMirrored.Outlined.DriveFileMove, accented = true,
-                                        onClick = { showSelectionMenu = false; toggleQuickSort() },
-                                    )
-                                    GalleryMenuRow(
-                                        stringResource(R.string.label_edit),
-                                        Icons.Outlined.Label,
-                                        accented = true,
-                                        onClick = { showSelectionMenu = false; openLabelEditor(selectedIds) },
-                                    )
-                                    GalleryMenuRow("Move to locked folder", Icons.Outlined.Lock, onClick = {
-                                        showSelectionMenu = false
-                                        selectedEntries.forEach(photosViewModel::moveToVault)
-                                        selectedIds = emptySet()
-                                    })
-                                }
-                            }
-                        }
-                    }
-                    )
+        selectedCollection != null -> {
+            val chosen = selectedCollection!!
+            val groupMedia = if (chosen.key.startsWith("group:")) groupCoverCandidates[chosen.key.removePrefix("group:")].orEmpty()
+                else {
+                    val labelId = chosen.key.removePrefix("label:").toLongOrNull()
+                    val ids = labelMemberships.filter { it.labelId == labelId }.mapTo(hashSetOf()) { it.contentId }
+                    coverVisibleMedia.filter { it.contentId in ids }
                 }
-            } else null
+            albumSelectionBar(count = 1, onClear = { selectedCollection = null },
+                collectionTitle = chosen.title,
+                onPin = if (chosen.key.startsWith("group:")) null else ({ albumGroupsViewModel.pinRows(orderingRows, setOf(chosen.key)) }),
+                pinned = orderingRows.firstOrNull { it.key == chosen.key }?.let { chosen.key in albumGrouping.orderState(it.orderScope()).pinned } == true,
+                onSort = if (chosen.key.startsWith("group:")) ({ groupSortScope = chosen.key.removePrefix("group:"); showAlbumSortDialog = true }) else null,
+                groupExpanded = chosen.key.removePrefix("group:") !in albumGrouping.collapsedIds,
+                onToggleGroup = if (chosen.key.startsWith("group:")) ({
+                    if (pickingCover) pickingCover = false
+                    albumGroupsViewModel.toggle(chosen.key.removePrefix("group:"))
+                }) else null,
+                renameDescription = stringResource(R.string.collection_settings),
+                onRename = { coversViewModel.clearError(); coverTarget = selectedCollection },
+                onAddToGroup = chosen.key.takeIf { groupingEnabled && canGroupAlbumSelection(selectedAlbumPaths.size, 1) && it.startsWith("label:") && it != labelCoverKey(com.pixel.gallery.data.local.entity.FAVOURITES_LABEL_ID) }?.removePrefix("label:")?.toLongOrNull()?.let { labelId ->
+                    { labelGroupSelection = setOf(labelId); clearLabelGroupSelection = { selectedCollection = null }; sheetExpandRequest++; showAlbumGroupPicker = true }
+                },
+                findDuplicatesLabel = stringResource(R.string.duplicate_find_group),
+                canFindDuplicates = groupMedia.size > 1,
+                onFindDuplicates = { duplicateViewModel.start(groupMedia, DeduplicationScope.ALL_FILES, chosen.title) },
+                extraMenu = { close ->
+                    val group = albumGrouping.groups.firstOrNull { groupCoverKey(it.id) == chosen.key }
+                    if (group != null) com.pixel.gallery.ui.components.GalleryMenuRow(
+                        stringResource(R.string.album_group_dissolve), androidx.compose.material.icons.Icons.Outlined.FolderOff,
+                        onClick = { close(); dissolvingCollection = group })
+                    if (chosen.key == groupCoverKey(com.pixel.gallery.model.LABELS_ALBUM_GROUP))
+                        com.pixel.gallery.ui.components.GalleryMenuRow(stringResource(R.string.album_group_manage), androidx.compose.material.icons.Icons.Outlined.Label,
+                            onClick = { close(); selectedCollection = null; navigateToStack(navigationStack + Screen.Labels) })
+                })
+        }
+        albumSelectionMode -> {
+            albumSelectionBar(
+                count = selectedAlbumPaths.size + selectedLabelAlbumIds.size,
+                onPin = if (currentScreen == Screen.Home) ({ albumGroupsViewModel.pinRows(orderingRows,
+                    selectedAlbumPaths.map { "album:$it" }.toSet() + selectedLabelAlbumIds.map { "label:$it" }) }) else null,
+                pinned = orderingRows.filter { it.album?.path in selectedAlbumPaths || it.label?.label?.id in selectedLabelAlbumIds }
+                    .let { chosen -> chosen.isNotEmpty() && chosen.all { it.key in albumGrouping.orderState(it.orderScope()).pinned } },
+                onAddToGroup = if (groupingEnabled && currentScreen == Screen.Home && canGroupAlbumSelection(selectedAlbumPaths.size, selectedLabelAlbumIds.size)) ({
+                    labelGroupSelection = selectedLabelAlbumIds.takeIf { it.isNotEmpty() }?.toSet()
+                    clearLabelGroupSelection = if (selectedLabelAlbumIds.isNotEmpty()) ({ selectedLabelAlbumIds = emptySet() }) else null
+                    sheetExpandRequest++; showAlbumGroupPicker = true
+                }) else null,
+                onClear = { selectedAlbumPaths = emptySet(); selectedLabelAlbumIds = emptySet() },
+                renameDescription = stringResource(R.string.collection_settings),
+                onRename = {
+                    selectedLabelAlbumIds.singleOrNull()?.let(openLabelCover)
+                    selectedAlbumPaths.singleOrNull()?.let { path ->
+                        coversViewModel.clearError()
+                        coverTarget = CoverTarget(albumCoverKey(path), java.io.File(path).name, currentScreen == Screen.HiddenAlbums)
+                    }
+                },
+                onHide = if (currentScreen == Screen.Home && selectedLabelAlbumIds.isEmpty()) ({
+                    selectedAlbumPaths.forEach(photosViewModel::addHiddenFolder)
+                    selectedAlbumPaths = emptySet()
+                }) else null,
+                onUnhide = if (currentScreen == Screen.HiddenAlbums) ({
+                    photosViewModel.removeHiddenFolders(selectedAlbumPaths)
+                    selectedAlbumPaths = emptySet()
+                }) else null,
+                onExclude = if (selectedLabelAlbumIds.isEmpty()) ({
+                    selectedAlbumPaths.forEach(photosViewModel::addExcludedFolder)
+                    selectedAlbumPaths = emptySet()
+                }) else null,
+                canFindDuplicates = true,
+                onFindDuplicates = {
+                    val source = if (currentScreen == Screen.HiddenAlbums) hiddenPhotos else allPhotos
+                    val hiddenSelection = currentScreen == Screen.HiddenAlbums
+                    val paths = selectedAlbumPaths.toSet()
+                    val labelIds = selectedLabelAlbumIds.toSet()
+                    val memberships = labelMemberships
+                    duplicateViewModel.startResolved(
+                        DeduplicationScope.ALL_FILES,
+                        context.getString(R.string.duplicate_scope_selected_albums),
+                    ) {
+                        val mediaIds = memberships.asSequence().filter { it.labelId in labelIds }
+                            .map { it.contentId }.toHashSet()
+                        com.pixel.gallery.model.collectSelectedAlbumMedia(source, paths, mediaIds, hiddenSelection)
+                    }
+                },
+            )
+        }
+        selectionMode -> {
+            val selectableMediaIds = when (val screen = baseScreen) {
+                Screen.Trash, Screen.LockedFolder -> {
+                    val media = if (screen == Screen.Trash) trash else vault
+                    val filter = routeMediaFilter?.selected ?: MediaTypeFilter.ALL
+                    remember(media, filter) {
+                        media.asSequence().filter(filter::matches).map { it.contentId }.toSet()
+                    }
+                }
+                is Screen.Photo -> {
+                    val key = if (screen.hiddenAlbum) "hidden:${screen.albumName}" else screen.albumName
+                    val entries = albumPhotoLists[key].orEmpty()
+                    remember(entries, quickQueue.reservedIds) {
+                        entries.asSequence().map { it.contentId }
+                            .filterNot { it in quickQueue.reservedIds }.toSet()
+                    }
+                }
+                else -> null
             }
+            val actions: List<GalleryDockAction>
+            val overflow: @Composable ColumnScope.() -> Unit
+            if (baseScreen == Screen.Trash || baseScreen == Screen.LockedFolder) {
+                val isTrash = baseScreen == Screen.Trash
+                val chosenEntries = if (isTrash) selectedTrashEntries else selectedVaultEntries
+                actions = buildList {
+                    if (isTrash) {
+                        add(galleryDockAction(Icons.Outlined.RestoreFromTrash, stringResource(R.string.restore),
+                            enabled = chosenEntries.isNotEmpty()) {
+                            photosViewModel.restoreMediaBulk(chosenEntries.map { it.uri })
+                            selectedIds = emptySet()
+                        })
+                    } else {
+                        add(galleryDockAction(Icons.Default.Share, stringResource(R.string.share),
+                            enabled = chosenEntries.isNotEmpty()) { shareMedia(context, chosenEntries) })
+                        add(galleryDockAction(
+                            Icons.Outlined.LockOpen,
+                            stringResource(R.string.gallery_dock_unlock),
+                            stringResource(R.string.gallery_dock_unlock_short),
+                            enabled = !isVaultRestoreRunning && chosenEntries.isNotEmpty(),
+                            showProgress = isVaultRestoreRunning,
+                        ) {
+                            val idsToRestore = chosenEntries.map { it.contentId }
+                            isVaultRestoreRunning = true
+                            photosViewModel.restoreFromVaultBulk(idsToRestore) { result ->
+                                isVaultRestoreRunning = false
+                                selectedIds = result.failedIds.toSet()
+                                val message = buildString {
+                                    append("Moved ${result.restoredIds.size} item")
+                                    if (result.restoredIds.size != 1) append('s')
+                                    append(" out of Locked Folder")
+                                    if (result.failedIds.isNotEmpty()) append("; ${result.failedIds.size} failed")
+                                }
+                                messages.show(message)
+                            }
+                        })
+                    }
+                    add(galleryDockAction(
+                        Icons.Default.Delete, stringResource(R.string.delete_permanently), stringResource(R.string.delete),
+                        enabled = (isTrash || !isVaultDeleteRunning) && chosenEntries.isNotEmpty(),
+                        showProgress = !isTrash && isVaultDeleteRunning,
+                    ) {
+                        isDeletePermanentlyConfirm = true
+                        showDeleteConfirmDialog = true
+                    })
+                }
+                overflow = {
+                    GalleryMenuRow(
+                        if (isTrash) "Sort Bin" else "Sort Locked Files", Icons.AutoMirrored.Filled.Sort, accented = true,
+                    ) {
+                        showSelectionMenu = false
+                        if (isTrash) showTrashSortDialog = true else showPhotoSortDialog = true
+                    }
+                }
+            } else {
+                val hasSelection = selectedIds.isNotEmpty()
+                actions = buildList {
+                    if (baseScreen !is Screen.Label) {
+                        add(galleryDockAction(Icons.Default.Share, stringResource(R.string.share), enabled = hasSelection) {
+                            shareMedia(context, selectedEntries)
+                        })
+                        add(GalleryDockAction(
+                            label = stringResource(R.string.gallery_dock_transfer),
+                            shortLabel = stringResource(R.string.gallery_dock_transfer_short),
+                            enabled = hasSelection,
+                            icon = { Icon(painterResource(R.drawable.ic_transfer_to_folder), null) },
+                            onClick = {
+                                photosViewModel.clearTransferState()
+                                showLabelEditor = false
+                                quickSortEnabled = false
+                                showQuickTargets = false
+                                selectionPanelHeight = 0.dp
+                                sheetExpandRequest++
+                                if (gridTransferSession == null) gridTransferSession = java.util.UUID.randomUUID().toString()
+                            },
+                        ))
+                    }
+                    add(galleryDockAction(
+                        Icons.Outlined.Label, stringResource(R.string.label_edit), stringResource(R.string.gallery_dock_labels_short),
+                        enabled = hasSelection,
+                    ) { openLabelEditor(selectedIds) })
+                    if (baseScreen is Screen.Label) {
+                        add(galleryDockAction(
+                            Icons.Outlined.LabelOff, stringResource(R.string.labels_remove_from),
+                            stringResource(R.string.gallery_dock_remove_label), enabled = hasSelection && !labelsSaving,
+                        ) {
+                            labelsViewModel.removeMediaFromLabel(baseScreen.labelId, selectedIds) {
+                                selectedIds = emptySet()
+                            }
+                        })
+                    } else {
+                        add(galleryDockAction(Icons.Default.Delete, stringResource(R.string.delete), enabled = hasSelection) {
+                            isDeletePermanentlyConfirm = false
+                            showDeleteConfirmDialog = true
+                        })
+                    }
+                }
+                overflow = {
+                    if (!quickSortEnabled && (baseScreen == Screen.Home || baseScreen is Screen.Photo || baseScreen is Screen.Label)) {
+                        GalleryMenuRow(stringResource(R.string.qs_start), Icons.AutoMirrored.Outlined.DriveFileMove, accented = true) {
+                            showSelectionMenu = false
+                            toggleQuickSort()
+                        }
+                    }
+                    if (baseScreen is Screen.Label) {
+                        GalleryMenuRow("Sort Photos", Icons.AutoMirrored.Filled.Sort, accented = true) {
+                            showSelectionMenu = false
+                            showPhotoSortDialog = true
+                        }
+                    } else {
+                        GalleryMenuRow(stringResource(R.string.move_to_locked_folder), Icons.Outlined.Lock, enabled = hasSelection) {
+                            showSelectionMenu = false
+                            selectedEntries.forEach(photosViewModel::moveToVault)
+                            selectedIds = emptySet()
+                        }
+                    }
+                }
+            }
+            GallerySelectionBar(selectedIds.size, clearMediaSelection, actions,
+                showSelectionMenu, { showSelectionMenu = it }) {
+                if (selectableMediaIds != null) {
+                    val allSelected = selectableMediaIds.isNotEmpty() && selectableMediaIds.all { it in selectedIds }
+                    GalleryMenuRow(
+                        stringResource(if (allSelected) R.string.deselect_all else R.string.select_all),
+                        Icons.Filled.CheckCircle,
+                        enabled = selectableMediaIds.isNotEmpty(),
+                    ) {
+                        showSelectionMenu = false
+                        updateSelection(if (allSelected) emptySet() else selectableMediaIds)
+                    }
+                }
+                overflow()
+            }
+        }
+        else -> null
+    }
 
     val viewerPage: GalleryPageContent? = if (retainedViewer != null) {
         key(remember(retainedViewer) { retainedViewer.stableStateKey() }) {
@@ -1975,16 +1927,19 @@ private fun MainScaffoldContent(
                         Screen.ViewerSource.Search -> viewerPhotos.filter {
                             viewer.mediaType.matches(it) && it.matchesFileSearch(viewer.searchQuery.orEmpty())
                         }
-                        Screen.ViewerSource.Favourites -> viewerFavourites
+                        Screen.ViewerSource.Favourites -> viewerFavourites.filter(viewer.mediaType::matches)
                         Screen.ViewerSource.Label -> {
                             // Settings may cover this retained viewer; its source
                             // remains its own label, not the foreground route.
                             val ids = labelMemberships.filter { it.labelId == viewer.labelId }
                                 .mapTo(hashSetOf()) { it.contentId }
                             val lockedIds = viewerVault.mapTo(hashSetOf()) { it.contentId }
-                            viewerPhotos.filter { it.contentId in ids && it.contentId !in lockedIds }
+                            viewerPhotos.filter {
+                                it.contentId in ids && it.contentId !in lockedIds &&
+                                    viewer.mediaType.matches(it) && it.matchesAlbumSearch(viewer.searchQuery.orEmpty())
+                            }
                         }
-                        Screen.ViewerSource.Trash -> viewerTrash
+                        Screen.ViewerSource.Trash -> viewerTrash.filter(viewer.mediaType::matches)
                         Screen.ViewerSource.Vault -> viewerVault
                         Screen.ViewerSource.Album -> {
                             // Album flows also publish an empty initial value while
@@ -2198,14 +2153,28 @@ private fun MainScaffoldContent(
         } else null
     }
 
-    val showRootNavigation = (currentScreen == Screen.Home || currentScreen == Screen.LockedFolder || currentScreen == Screen.HiddenAlbums) &&
-        !quickSortEnabled && !albumSelectionMode && !selectionMode && reviewPage == null && coverTarget == null && selectedCollection == null
+    val showGalleryDock = currentScreen.hasGalleryDock &&
+        !quickSortEnabled && reviewPage == null && coverTarget == null
+    val dockContent = when {
+        selectionBar != null -> GalleryDockContent.Actions(selectionBar.actions, routeMediaFilter?.selected)
+        routeMediaFilter != null -> GalleryDockContent.Filter(routeMediaFilter)
+        else -> GalleryDockContent.Navigation
+    }
+    val showRootNavigation = showGalleryDock && dockContent == GalleryDockContent.Navigation
+    val selectionHeader = selectionBar?.header(showActions = !showGalleryDock)
+    val sheetOwnsDock by remember {
+        derivedStateOf {
+            labelDockProgress.floatValue > .001f || transferDockProgress.floatValue > .001f ||
+                albumGroupDockProgress.floatValue > .001f
+        }
+    }
     LaunchedEffect(currentScreen, showRootNavigation) {
-        if (!showRootNavigation) navigationReveal.reset(rootNavigationTab.side)
-        else if (rootNavigationTab.side != 0 && navigationReveal.anchor != rootNavigationTab.side) {
+        if (!showRootNavigation) {
+            navigationReveal.reset(rootNavigationTab.side)
+        } else if (rootNavigationTab.side != 0 && navigationReveal.anchor != rootNavigationTab.side) {
             navigationReveal.settle(rootNavigationTab.side)
         }
-        if (showRootNavigation) scrollBehavior.state.offset = 0f
+        scrollBehavior.state.offset = 0f
     }
     val density = LocalDensity.current
     val routeHeaderScrollBehavior = topBarScrollBehavior
@@ -2296,7 +2265,7 @@ private fun MainScaffoldContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = baseRouteTopInset)
-                    .nestedScroll(scrollBehavior)
+                    .then(if (showRootNavigation) Modifier.nestedScroll(scrollBehavior) else Modifier)
                     .then(if (detailToolbarLocked) Modifier else Modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection))
                     .drawWithContent {
                         // Hide the route decorations together with its content.
@@ -2323,7 +2292,9 @@ private fun MainScaffoldContent(
                                     LocalViewerGridScope provides screen,
                                     com.pixel.gallery.ui.quicksort.LocalMediaSelectionMode provides selectionMode,
                                     com.pixel.gallery.ui.quicksort.LocalSelectionPanelInset provides
-                                        (if (showLabelEditor || gridTransferSession != null) selectionPanelHeight else 0.dp),
+                                        (if (showLabelEditor || gridTransferSession != null || sheetOwnsDock) {
+                                            (selectionPanelHeight - contentBottomPadding).coerceAtLeast(0.dp)
+                                        } else 0.dp),
                                     com.pixel.gallery.ui.quicksort.LocalMoveGridPresentation provides gridTransferSession?.let {
                                         com.pixel.gallery.ui.quicksort.MoveGridPresentation(it, movedBatchPaths,
                                             quickQueue.heldItems, moveVisibility.relocatedEntries)
@@ -2343,63 +2314,21 @@ private fun MainScaffoldContent(
             }
 
 
-            val transferScreen = currentScreen as? Screen.TransferDestination
-            com.pixel.gallery.ui.components.PopupPresence(
-                (transferScreen to (transferScreen?.entryIds?.toSet() ?: selectedIds)).takeIf {
-                    transferScreen != null || gridTransferSession != null
-                }
-            ) { (transferScreen, transferIds) ->
-                val transferableEntries = remember(transferIds, allPhotos, hiddenPhotos, favourites) {
-                    if (transferIds.isEmpty()) emptyList() else {
-                        // Only the selected recipients need a temporary lookup.
-                        val byId = sequenceOf(allPhotos, hiddenPhotos, favourites).flatMap { it.asSequence() }
-                            .filter { it.contentId in transferIds }.associateBy { it.contentId }
-                        transferIds.toList().mapNotNull(byId::get)
-                    }
-                }
-                TransferDestinationScreen(
-                    expandRequest = sheetExpandRequest,
-                    entries = transferableEntries,
-                    moveSessionId = gridTransferSession,
-                    onPanelHeightChange = { selectionPanelHeight = it },
-                    onTransferStarted = { ordinaryTransferIds = it },
-                    onMoveAccepted = { ids -> selectedIds = selectedIds - ids },
-                    onBack = {
-                        photosViewModel.clearTransferState()
-                        if (transferScreen == null) gridTransferSession = null
-                        else navigateToStack(navigationStack.dropLast(1))
+            if (showGalleryDock) {
+                GalleryBottomDock(
+                    content = dockContent,
+                    tab = rootNavigationTab,
+                    navigationState = navigationReveal,
+                    sheetOwnsDock = hasOpenSelectionSheet || showAlbumGroupPicker || sheetOwnsDock,
+                    sheetProgress = {
+                        maxOf(labelDockProgress.floatValue, transferDockProgress.floatValue, albumGroupDockProgress.floatValue)
                     },
-                    columns = moveSheetColumns,
-                    onColumnsChange = photosViewModel::setMoveSheetColumns,
-                    onFinished = { summary ->
-                        val action = if (summary.mode == TransferMode.MOVE) "Moved" else "Copied"
-                        val message = buildString {
-                            append("$action ${summary.succeeded} item")
-                            if (summary.succeeded != 1) append('s')
-                            if (summary.failed > 0) append("; ${summary.failed} failed")
-                            if (summary.skipped > 0) append("; ${summary.skipped} skipped")
-                        }
-                        if (summary.failed == 0) messages.show(message)
-                        if (transferScreen == null) {
-                            selectedIds = selectedIds - (ordinaryTransferIds - summary.failures.map { it.entry.contentId }.toSet())
-                        }
-                        photosViewModel.clearTransferState()
-                    }
-                )
-            }
-
-
-
-            if (showRootNavigation) {
-                RevealGalleryNavigation(
-                    selected = rootNavigationTab,
-                    state = navigationReveal,
                     scrollBehavior = scrollBehavior,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(bottom = 16.dp),
-                    onSelect = { tab ->
+                        .padding(bottom = GalleryDockMargin),
+                    onNavigate = { tab ->
                         showMenu = false
                         when (tab) {
                             GalleryNavigationTab.Lock, GalleryNavigationTab.Hidden -> {
@@ -2425,6 +2354,55 @@ private fun MainScaffoldContent(
                     },
                 )
             }
+
+            val transferScreen = currentScreen as? Screen.TransferDestination
+            com.pixel.gallery.ui.components.PopupPresence(
+                (transferScreen to (transferScreen?.entryIds?.toSet() ?: selectedIds)).takeIf {
+                    transferScreen != null || gridTransferSession != null
+                },
+                waitForSheetPlacement = transferScreen == null,
+            ) { (transferScreen, transferIds) ->
+                val transferableEntries = remember(transferIds, allPhotos, hiddenPhotos, favourites) {
+                    if (transferIds.isEmpty()) emptyList() else {
+                        // Only the selected recipients need a temporary lookup.
+                        val byId = sequenceOf(allPhotos, hiddenPhotos, favourites).flatMap { it.asSequence() }
+                            .filter { it.contentId in transferIds }.associateBy { it.contentId }
+                        transferIds.toList().mapNotNull(byId::get)
+                    }
+                }
+                CompositionLocalProvider(LocalDockSheetProgress provides transferDockProgress.takeIf { transferScreen == null }) {
+                    TransferDestinationScreen(
+                        expandRequest = sheetExpandRequest,
+                        entries = transferableEntries,
+                        moveSessionId = gridTransferSession,
+                        onPanelHeightChange = { selectionPanelHeight = it },
+                        onTransferStarted = { ordinaryTransferIds = it },
+                        onMoveAccepted = { ids -> selectedIds = selectedIds - ids },
+                        onBack = {
+                            photosViewModel.clearTransferState()
+                            if (transferScreen == null) gridTransferSession = null
+                            else navigateToStack(navigationStack.dropLast(1))
+                        },
+                        columns = moveSheetColumns,
+                        onColumnsChange = photosViewModel::setMoveSheetColumns,
+                        onFinished = { summary ->
+                            val action = if (summary.mode == TransferMode.MOVE) "Moved" else "Copied"
+                            val message = buildString {
+                                append("$action ${summary.succeeded} item")
+                                if (summary.succeeded != 1) append('s')
+                                if (summary.failed > 0) append("; ${summary.failed} failed")
+                                if (summary.skipped > 0) append("; ${summary.skipped} skipped")
+                            }
+                            if (summary.failed == 0) messages.show(message)
+                            if (transferScreen == null) {
+                                selectedIds = selectedIds - (ordinaryTransferIds - summary.failures.map { it.entry.contentId }.toSet())
+                            }
+                            photosViewModel.clearTransferState()
+                        }
+                    )
+                }
+            }
+
             reviewPage?.let { page ->
                 Box(Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding())) {
                     page.content()
@@ -2477,68 +2455,76 @@ private fun MainScaffoldContent(
         )
     }
 
-    com.pixel.gallery.ui.components.PopupPresence(showAlbumGroupPicker && !mixedAlbumSelection) {
+    com.pixel.gallery.ui.components.PopupPresence(
+        showAlbumGroupPicker && !mixedAlbumSelection,
+        waitForSheetPlacement = true,
+    ) {
         val liveLabelSelection = labelGroupSelection?.intersect(labelSummaries.filterNot { it.label.isSystem }.mapTo(hashSetOf()) { it.label.id })
-        com.pixel.gallery.ui.home.AlbumGroupPickerSheet(
-                    expandRequest = sheetExpandRequest,
-            groups = albumGrouping.groups.filter { it.isLabelGroup == (labelGroupSelection != null) }.map {
-                if (it.isLabelGroup) it.copy(paths = it.labelIds.orEmpty().filter { id -> labelSummaries.any { summary -> summary.label.id == id && !summary.label.isSystem } }.map(Long::toString)) else it
-            },
-            labelMode = labelGroupSelection != null,
-            nameValidationGroups = albumGrouping.groups,
-            groupCovers = resolvedGroupCovers,
-            albums = albums,
-            selectedPaths = liveLabelSelection?.mapTo(linkedSetOf(), Long::toString) ?: selectedAlbumPaths,
-            columns = if (labelGroupSelection != null) labelGroupPickerColumns else albumGroupPickerColumns,
-            onColumnsChange = { photosViewModel.setPageGridColumns(if (labelGroupSelection != null) "label-groups:picker" else "groups:picker", it) },
-            isSaving = albumGroupSaving,
-            errorMessage = if (albumGroupError) stringResource(R.string.album_group_error) else null,
-            onPanelHeightChange = { selectionPanelHeight = it },
-            onDismiss = {
-                if (!albumGroupSaving) { showAlbumGroupPicker = false; selectionPanelHeight = 0.dp; albumGroupsViewModel.clearError() }
-            },
-            onAssign = { id ->
-                val labels = liveLabelSelection
-                if (labels != null) albumGroupsViewModel.assignLabels(labels, id)
-                else albumGroupsViewModel.assign(selectedAlbumPaths.toSet(), id)
-            },
-            onCreate = { name, art, onSaved ->
-                val id = java.util.UUID.randomUUID().toString()
-                val labels = liveLabelSelection
-                val saved = {
-                    context.getSharedPreferences("group_illustrations", 0).edit().putInt(id, art).apply()
-                    if (labels != null) {
-                        labelGroupSelection = emptySet(); clearLabelGroupSelection?.invoke()
-                    } else selectedAlbumPaths = emptySet()
-                    onSaved()
-                }
-                if (labels != null) albumGroupsViewModel.createLabels(name, labels, saved, id)
-                else albumGroupsViewModel.create(name, selectedAlbumPaths.toSet(), saved, id)
-            },
-        )
+        CompositionLocalProvider(LocalDockSheetProgress provides albumGroupDockProgress) {
+            com.pixel.gallery.ui.home.AlbumGroupPickerSheet(
+                expandRequest = sheetExpandRequest,
+                groups = albumGrouping.groups.filter { it.isLabelGroup == (labelGroupSelection != null) }.map {
+                    if (it.isLabelGroup) it.copy(paths = it.labelIds.orEmpty().filter { id -> labelSummaries.any { summary -> summary.label.id == id && !summary.label.isSystem } }.map(Long::toString)) else it
+                },
+                labelMode = labelGroupSelection != null,
+                nameValidationGroups = albumGrouping.groups,
+                groupCovers = resolvedGroupCovers,
+                albums = albums,
+                selectedPaths = liveLabelSelection?.mapTo(linkedSetOf(), Long::toString) ?: selectedAlbumPaths,
+                columns = if (labelGroupSelection != null) labelGroupPickerColumns else albumGroupPickerColumns,
+                onColumnsChange = { photosViewModel.setPageGridColumns(if (labelGroupSelection != null) "label-groups:picker" else "groups:picker", it) },
+                isSaving = albumGroupSaving,
+                errorMessage = if (albumGroupError) stringResource(R.string.album_group_error) else null,
+                onPanelHeightChange = { selectionPanelHeight = it },
+                onDismiss = {
+                    if (!albumGroupSaving) { showAlbumGroupPicker = false; selectionPanelHeight = 0.dp; albumGroupsViewModel.clearError() }
+                },
+                onAssign = { id ->
+                    val labels = liveLabelSelection
+                    if (labels != null) albumGroupsViewModel.assignLabels(labels, id)
+                    else albumGroupsViewModel.assign(selectedAlbumPaths.toSet(), id)
+                },
+                onCreate = { name, art, onSaved ->
+                    val id = java.util.UUID.randomUUID().toString()
+                    val labels = liveLabelSelection
+                    val saved = {
+                        context.getSharedPreferences("group_illustrations", 0).edit().putInt(id, art).apply()
+                        if (labels != null) {
+                            labelGroupSelection = emptySet(); clearLabelGroupSelection?.invoke()
+                        } else selectedAlbumPaths = emptySet()
+                        onSaved()
+                    }
+                    if (labels != null) albumGroupsViewModel.createLabels(name, labels, saved, id)
+                    else albumGroupsViewModel.create(name, selectedAlbumPaths.toSet(), saved, id)
+                },
+            )
+        }
     }
     com.pixel.gallery.ui.components.PopupPresence(
-        (if (labelEditorFromGrid) selectedIds else editingLabelIds).takeIf { showLabelEditor }
-    ) { labelBatchIds ->
-        LabelEditorSheet(
-                    expandRequest = sheetExpandRequest,
-            labels = editorLabelEntries, labelSummaries = labelSummaries, memberships = labelMemberships, selectedIds = labelBatchIds, recentLabelIds = recentLabelIds,
-            showSelectionCount = labelEditorFromGrid,
-            columns = labelSheetColumns,
-            onColumnsChange = photosViewModel::setLabelSheetColumns,
-            onDismiss = {
-                showLabelEditor = false
-                editingLabelIds = emptySet()
-                labelsViewModel.clearError()
-            },
-            onPanelHeightChange = { selectionPanelHeight = it },
-            onApply = { edits, onSaved ->
-                // Capture the recipients now; later grid selection belongs to another operation.
-                labelsViewModel.applyEdits(labelBatchIds.toSet(), edits, onSaved)
-            },
-            onReorderLabels = labelsViewModel::reorderLabels,
-            isSaving = labelsSaving, errorMessage = labelsError,
-        )
+        ((if (labelEditorFromGrid) selectedIds else editingLabelIds) to labelEditorFromGrid).takeIf { showLabelEditor },
+        waitForSheetPlacement = labelEditorFromGrid,
+    ) { (labelBatchIds, fromGrid) ->
+        CompositionLocalProvider(LocalDockSheetProgress provides labelDockProgress.takeIf { fromGrid }) {
+            LabelEditorSheet(
+                expandRequest = sheetExpandRequest,
+                labels = editorLabelEntries, labelSummaries = labelSummaries, memberships = labelMemberships, selectedIds = labelBatchIds, recentLabelIds = recentLabelIds,
+                showSelectionCount = fromGrid,
+                columns = labelSheetColumns,
+                onColumnsChange = photosViewModel::setLabelSheetColumns,
+                onDismiss = {
+                    showLabelEditor = false
+                    editingLabelIds = emptySet()
+                    labelsViewModel.clearError()
+                },
+                onPanelHeightChange = { selectionPanelHeight = it },
+                onApply = { edits, onSaved ->
+                    // Capture the recipients now; later grid selection belongs to another operation.
+                    labelsViewModel.applyEdits(labelBatchIds.toSet(), edits, onSaved)
+                },
+                onReorderLabels = labelsViewModel::reorderLabels,
+                isSaving = labelsSaving, errorMessage = labelsError,
+            )
+        }
     }
     com.pixel.gallery.ui.components.PopupPresence(showQuickTargets && quickSortEnabled && quickSortOwner == quickSortScope) {
         QuickSortTargetsSheet(
