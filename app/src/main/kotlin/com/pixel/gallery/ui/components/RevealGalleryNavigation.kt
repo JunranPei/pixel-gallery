@@ -3,7 +3,7 @@ package com.pixel.gallery.ui.components
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -159,10 +159,68 @@ internal class GalleryNavigationState(private val scope: CoroutineScope) {
     }
 }
 
+internal class GalleryNavigationLayout(
+    val width: Float,
+    val pillLeft: Float,
+    val pillWidth: Float,
+    val widths: FloatArray,
+    val positions: FloatArray,
+    val weights: FloatArray,
+    val side: Int,
+    val revealed: Float,
+)
+
+@Composable
+internal fun rememberGalleryNavigationLayout(
+    selected: GalleryNavigationTab,
+    state: GalleryNavigationState,
+    maxWidth: Int,
+    powerSaveMode: Boolean,
+): State<GalleryNavigationLayout> {
+    val density = LocalDensity.current
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val tabs = GalleryNavigationTab.entries
+    val textMeasurer = rememberTextMeasurer()
+    val selectedWidth = remember(textMeasurer, labelStyle, density) {
+        val maxLabelWidth = tabs.maxOf { textMeasurer.measure(AnnotatedString(it.label), labelStyle).size.width }
+        with(density) { maxOf(120.dp.toPx(), maxLabelWidth + 56.dp.toPx()) }
+    }
+    val weights = tabs.map { tab ->
+        animateFloatAsState(
+            if (selected == tab) 1f else 0f,
+            if (powerSaveMode) snap() else spring(dampingRatio = NavigationDamping, stiffness = NavigationStiffness),
+            label = "${tab.label} navigation selection",
+        )
+    }
+    return remember(state, density, maxWidth, selectedWidth, weights) {
+        derivedStateOf {
+            val pad = with(density) { 8.dp.toPx() }
+            val slot = with(density) { 56.dp.toPx() }
+            val expandedSlot = selectedWidth.coerceAtMost((maxWidth - 2 * slot - 4 * pad).coerceAtLeast(slot))
+            val values = FloatArray(tabs.size) { weights[it].value.coerceIn(0f, 1f) }
+            val widths = FloatArray(tabs.size) { slot + (expandedSlot - slot) * values[it] }
+            val progress = state.progress.coerceIn(-1f, 1f)
+            val side = if (progress >= 0f) 1 else -1
+            val revealed = abs(progress)
+            val extension = widths[if (side > 0) 0 else 3] + pad
+            val width = (2 * pad + widths[1] + pad + widths[2] + extension * revealed).coerceAtMost(maxWidth.toFloat())
+            val positions = FloatArray(4)
+            positions[1] = pad + if (side > 0) extension * revealed else 0f
+            positions[0] = positions[1] - widths[0] - pad
+            positions[2] = positions[1] + widths[1] + pad
+            positions[3] = positions[2] + widths[2] + pad
+            val pillWidth = widths.indices.sumOf { (widths[it] * values[it]).toDouble() }.toFloat()
+            val pillX = widths.indices.sumOf { (positions[it] * values[it]).toDouble() }.toFloat()
+            GalleryNavigationLayout(width, pillX, pillWidth, widths, positions, values, side, revealed)
+        }
+    }
+}
+
 @Composable
 internal fun RevealGalleryNavigation(
     selected: GalleryNavigationTab,
     state: GalleryNavigationState,
+    layoutState: State<GalleryNavigationLayout>,
     onSelect: (GalleryNavigationTab) -> Unit,
     enabled: Boolean,
 ) {
@@ -181,22 +239,13 @@ internal fun RevealGalleryNavigation(
         }
     }
     val tabs = GalleryNavigationTab.entries
-    val weights = tabs.map { tab ->
-        animateFloatAsState(
-            if (selected == tab) 1f else 0f,
-            spring(dampingRatio = NavigationDamping, stiffness = NavigationStiffness),
-            label = "${tab.label} navigation selection",
-        ).value.coerceIn(0f, 1f)
-    }
-    val textMeasurer = rememberTextMeasurer()
+    val geometry = layoutState.value
+    val weights = geometry.weights
     SideEffect { com.pixel.gallery.utils.GalleryInteractionProbe.weight(weights[GalleryNavigationTab.Albums.ordinal]) }
     val labelStyle = MaterialTheme.typography.labelLarge
-    val maxLabelWidth = tabs.maxOf { textMeasurer.measure(AnnotatedString(it.label), labelStyle).size.width }
-    val selectedWidth = with(density) { maxOf(120.dp.toPx(), maxLabelWidth + 56.dp.toPx()) }
     val colors = MaterialTheme.colorScheme
-    val progress = state.progress.coerceIn(-1f, 1f)
-    val side = if (progress >= 0f) 1 else -1
-    val revealed = abs(progress)
+    val side = geometry.side
+    val revealed = geometry.revealed
     val availableSide = if (!state.dragging && revealed >= .995f && state.anchor == side) side else 0
 
     Layout(
@@ -254,7 +303,6 @@ internal fun RevealGalleryNavigation(
             }
             .clip(CircleShape),
         content = {
-            Box(Modifier.clip(CircleShape).background(colors.primaryContainer))
             tabs.forEachIndexed { index, tab ->
                 val weight = weights[index]
                 val visible = tab.side == 0 || (tab.side == side && revealed > .001f)
@@ -299,30 +347,18 @@ internal fun RevealGalleryNavigation(
             }
         },
     ) { measurables, constraints ->
-        val pad = 8.dp.toPx()
-        val slot = 56.dp.toPx()
-        // Preserve 48dp touch targets; constrain the text slot on narrow windows.
-        val expandedSlot = selectedWidth.coerceAtMost((constraints.maxWidth - 2 * slot - 4 * pad).coerceAtLeast(slot))
-        val widths = weights.map { slot + (expandedSlot - slot) * it }
-        val extension = widths[if (side > 0) 0 else 3] + pad
-        val width = (2 * pad + widths[1] + pad + widths[2] + extension * revealed).roundToInt()
-        val x = FloatArray(4)
-        x[1] = pad + if (side > 0) extension * revealed else 0f
-        x[0] = x[1] - widths[0] - pad
-        x[2] = x[1] + widths[1] + pad
-        x[3] = x[2] + widths[2] + pad
-        val pillWidth = widths.indices.sumOf { (widths[it] * weights[it]).toDouble() }.toFloat()
-        val pillX = widths.indices.sumOf { (x[it] * weights[it]).toDouble() }.toFloat()
+        val layout = layoutState.value
+        val pad = 8.dp.roundToPx()
         val height = 64.dp.roundToPx()
         val itemHeight = 48.dp.roundToPx()
-        val pill = measurables[0].measure(Constraints.fixed(pillWidth.roundToInt().coerceAtLeast(0), itemHeight))
-        val items = widths.indices.map { measurables[it + 1].measure(Constraints.fixed(widths[it].roundToInt(), itemHeight)) }
-        layout(constraints.constrainWidth(width), height) {
-            pill.place(pillX.roundToInt(), pad.roundToInt())
+        val items = layout.widths.indices.map {
+            measurables[it].measure(Constraints.fixed(layout.widths[it].roundToInt(), itemHeight))
+        }
+        layout(constraints.constrainWidth(layout.width.roundToInt()), height) {
             items.forEachIndexed { index, item ->
                 // Unplaced side entries have neither hit regions nor accessibility nodes.
-                if (tabs[index].side == 0 || (tabs[index].side == side && revealed > .001f)) {
-                    item.place(x[index].roundToInt(), pad.roundToInt())
+                if (tabs[index].side == 0 || (tabs[index].side == layout.side && layout.revealed > .001f)) {
+                    item.place(layout.positions[index].roundToInt(), pad)
                 }
             }
         }

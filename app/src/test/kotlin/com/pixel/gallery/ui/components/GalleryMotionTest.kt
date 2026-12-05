@@ -15,6 +15,39 @@ class GalleryMotionTest {
             return onFrame(now)
         }
     }
+    @Test fun galleryDockHighlightAndOuterWidthUseTheSameContinuousGeometry() {
+        val navigation = GalleryDockGeometry(200f, -20f, 96f, 8f)
+        val leftFilter = GalleryDockGeometry(224f, -104f, -37f, 8f)
+        val middleFilter = GalleryDockGeometry(224f, -33.5f, 33.5f, 8f)
+        val rightFilter = GalleryDockGeometry(224f, 37f, 104f, 8f)
+        val photoActions = GalleryDockGeometry(310f, -155f, 155f, 0f)
+        val albumActions = GalleryDockGeometry(320f, -160f, 160f, 0f)
+        val labelActions = GalleryDockGeometry(170f, -85f, 85f, 0f)
+        val routes = listOf(
+            navigation to albumActions,
+            navigation to labelActions,
+        ) + listOf(leftFilter, middleFilter, rightFilter).flatMap {
+            listOf(it to photoActions, it to labelActions)
+        }
+
+        for ((start, end) in routes) {
+            assertEquals(start, start.interpolate(end, 0f))
+            assertEquals(end, start.interpolate(end, 1f))
+            for (step in 0..100) {
+                val fraction = step / 100f
+                val frame = start.interpolate(end, fraction)
+                val reverse = end.interpolate(start, 1f - fraction)
+                assertEquals(reverse.width, frame.width, .0001f)
+                assertEquals(reverse.highlightLeft, frame.highlightLeft, .0001f)
+                assertEquals(reverse.highlightRight, frame.highlightRight, .0001f)
+                assertEquals(reverse.verticalInset, frame.verticalInset, .0001f)
+                assertTrue(frame.highlightLeft >= -frame.width / 2f - .0001f)
+                assertTrue(frame.highlightRight <= frame.width / 2f + .0001f)
+                assertTrue(frame.highlightRight > frame.highlightLeft)
+            }
+        }
+    }
+
     @Test fun layoutAndPageSpringsDoNotOvershootAtRest() {
         for (spec in listOf(GalleryMotion.fraction(), GalleryMotion.navigation<Float>(), GalleryMotion.reorder<Float>())) {
             val a = TargetBasedAnimation(spec, Float.VectorConverter, 0f, 1f)

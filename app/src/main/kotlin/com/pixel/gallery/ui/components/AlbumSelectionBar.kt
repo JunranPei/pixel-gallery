@@ -61,6 +61,10 @@ internal fun albumSelectionBar(
                 enabled = enabled, onClick = it,
             )
         },
+        onAddToGroup?.let {
+            galleryDockAction(Icons.Outlined.Folder, stringResource(R.string.album_group_add),
+                enabled = enabled, onClick = it)
+        },
         onHide?.let {
             galleryDockAction(Icons.Outlined.VisibilityOff, stringResource(R.string.hide_album),
                 stringResource(R.string.gallery_dock_hide), enabled = enabled, onClick = it)
@@ -73,14 +77,8 @@ internal fun albumSelectionBar(
         },
     )
     val overflow: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? =
-        if (onFindDuplicates != null || onAddToGroup != null || onSort != null || onExclude != null) {
+        if (onFindDuplicates != null || onSort != null || onExclude != null) {
             {
-                onAddToGroup?.let { action ->
-                    GalleryMenuRow(stringResource(R.string.album_group_add), Icons.Outlined.Folder, enabled = enabled) {
-                        showMenu = false
-                        action()
-                    }
-                }
                 onSort?.let { action ->
                     GalleryMenuRow(stringResource(R.string.gallery_dock_sort_group), Icons.AutoMirrored.Filled.Sort, enabled = enabled) {
                         showMenu = false

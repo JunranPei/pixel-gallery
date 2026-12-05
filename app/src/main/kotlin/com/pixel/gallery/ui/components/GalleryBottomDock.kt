@@ -8,8 +8,9 @@ import android.os.PowerManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -42,31 +43,69 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.pixel.gallery.R
 import com.pixel.gallery.model.MediaTypeFilter
+import kotlin.math.roundToInt
 
 internal val GalleryDockHeight = 64.dp
 internal val GalleryDockMargin = 16.dp
 private val DockFilterWidth = 224.dp
 private val DockItemPadding = 8.dp
 private val DockFilterGap = 4.dp
+private val DockActionGap = 2.dp
+private val DockActionMinWidth = 72.dp
 private const val DockModeMillis = 220
+private val DockAlignmentLines: Map<AlignmentLine, Int> = mapOf(
+    MinimumInteractiveLeftAlignmentLine to 0,
+    MinimumInteractiveTopAlignmentLine to 0,
+)
 
 private enum class GalleryDockMode { Navigation, Filter, Actions }
+
+internal data class GalleryDockGeometry(
+    val width: Float,
+    val highlightLeft: Float,
+    val highlightRight: Float,
+    val verticalInset: Float,
+) {
+    // Highlight coordinates are relative to the center so width changes cannot move the anchor.
+    fun interpolate(target: GalleryDockGeometry, fraction: Float): GalleryDockGeometry {
+        val t = fraction.coerceIn(0f, 1f)
+        return GalleryDockGeometry(
+            width + (target.width - width) * t,
+            highlightLeft + (target.highlightLeft - highlightLeft) * t,
+            highlightRight + (target.highlightRight - highlightRight) * t,
+            verticalInset + (target.verticalInset - verticalInset) * t,
+        )
+    }
+}
+
+private fun GalleryDockContent.mode() = when (this) {
+    GalleryDockContent.Navigation -> GalleryDockMode.Navigation
+    is GalleryDockContent.Filter -> GalleryDockMode.Filter
+    is GalleryDockContent.Actions -> GalleryDockMode.Actions
+}
 
 class GalleryMediaFilter(
     val selected: MediaTypeFilter,
@@ -91,24 +130,41 @@ internal fun GalleryBottomDock(
     sheetProgress: () -> Float,
     modifier: Modifier = Modifier,
 ) {
-    val navigationMode = content == GalleryDockContent.Navigation
     val powerSaveMode = rememberDockPowerSaveMode()
-    HorizontalFloatingToolbar(
-        expanded = true,
-        modifier = modifier.graphicsLayer {
-            val progress = sheetProgress()
-            alpha = (1f - progress * 3.5f).coerceIn(0f, 1f)
-            translationY = 22.dp.toPx() * progress
-            translationX = if (navigationMode) navigationState.drift.dp.toPx() else 0f
-            scaleX = 1f - .12f * progress
-            scaleY = scaleX
-        },
-        contentPadding = PaddingValues(0.dp),
-        scrollBehavior = scrollBehavior.takeIf { navigationMode && tab.side == 0 },
-        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
-    ) {
-        key(powerSaveMode) {
-            GalleryDockAnimatedContent(content, tab, navigationState, onNavigate, sheetOwnsDock, powerSaveMode)
+    LaunchedEffect(content.mode(), tab.side, powerSaveMode) {
+        val offset = scrollBehavior.state.offset
+        if (offset != 0f) {
+            if (powerSaveMode) {
+                scrollBehavior.state.offset = 0f
+            } else {
+                animate(offset, 0f, animationSpec = dockModeAnimation(false)) { value, _ ->
+                    scrollBehavior.state.offset = value
+                }
+            }
+        }
+    }
+    // Keep the transition and its single highlight mounted across navigation, filter and selection.
+    key(powerSaveMode) {
+        val transition = updateTransition(content.mode(), label = "Gallery dock mode")
+        val navigationWeight = transition.animateFloat({ dockModeAnimation(powerSaveMode) }, label = "Dock navigation weight") {
+            if (it == GalleryDockMode.Navigation) 1f else 0f
+        }
+        HorizontalFloatingToolbar(
+            expanded = true,
+            modifier = modifier.graphicsLayer {
+                val progress = sheetProgress()
+                alpha = (1f - progress * 3.5f).coerceIn(0f, 1f)
+                translationY = 22.dp.toPx() * progress
+                translationX = navigationState.drift.dp.toPx() * navigationWeight.value
+                scaleX = 1f - .12f * progress
+                scaleY = scaleX
+            },
+            contentPadding = PaddingValues(0.dp),
+            scrollBehavior = scrollBehavior,
+            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
+        ) {
+            GalleryDockAnimatedContent(content, tab, navigationState, onNavigate, sheetOwnsDock,
+                powerSaveMode, transition, navigationWeight)
         }
     }
 }
@@ -143,91 +199,140 @@ private fun GalleryDockAnimatedContent(
     onNavigate: (GalleryNavigationTab) -> Unit,
     sheetOwnsDock: Boolean,
     powerSaveMode: Boolean,
+    transition: Transition<GalleryDockMode>,
+    navigationWeight: State<Float>,
 ) {
-    val mode = when (content) {
-        GalleryDockContent.Navigation -> GalleryDockMode.Navigation
-        is GalleryDockContent.Filter -> GalleryDockMode.Filter
-        is GalleryDockContent.Actions -> GalleryDockMode.Actions
-    }
+    val mode = content.mode()
     val colors = MaterialTheme.colorScheme
-    // Action payloads change with selection counts. Only a mode change starts this transition.
-    val transition = updateTransition(mode, label = "Gallery dock mode")
-    val highlightExpansion by transition.animateFloat({ dockModeAnimation(powerSaveMode) }, label = "Dock highlight expansion") {
-        if (it == GalleryDockMode.Filter) 0f else 1f
-    }
-    val highlightOpacity by transition.animateFloat({ dockModeAnimation(powerSaveMode) }, label = "Dock highlight visibility") {
-        if (it == GalleryDockMode.Navigation) 0f else 1f
+    val actionsWeight = transition.animateFloat({ dockModeAnimation(powerSaveMode) }, label = "Dock actions weight") {
+        if (it == GalleryDockMode.Actions) 1f else 0f
     }
     val filterSelection = when (content) {
         GalleryDockContent.Navigation -> null
         is GalleryDockContent.Filter -> content.filter.selected
         is GalleryDockContent.Actions -> content.mediaType
     }
-    val highlightSlot by animateFloatAsState(
-        (filterSelection ?: MediaTypeFilter.IMAGES).ordinal.toFloat(),
+    var retainedFilter by remember { mutableStateOf(filterSelection ?: MediaTypeFilter.IMAGES) }
+    SideEffect { filterSelection?.let { retainedFilter = it } }
+    val highlightSlot = animateFloatAsState(
+        (filterSelection ?: retainedFilter).ordinal.toFloat(),
         dockModeAnimation(powerSaveMode),
-        label = "Dock highlight filter slot",
+        label = "Dock filter slot",
     )
-    transition.AnimatedContent(
-        modifier = Modifier.drawBehind {
-            val opacity = highlightOpacity
-            if (opacity <= 0f) return@drawBehind
-            val expansion = highlightExpansion.coerceIn(0f, 1f)
-            if (expansion == 1f) {
-                drawRoundRect(colors.secondaryContainer.copy(alpha = opacity), cornerRadius = CornerRadius(size.height / 2f))
-                return@drawBehind
+    val activeActions = (content as? GalleryDockContent.Actions)?.actions
+    var retainedActions by remember { mutableStateOf(activeActions.orEmpty()) }
+    SideEffect { if (activeActions != null) retainedActions = activeActions }
+
+    BoxWithConstraints {
+        val maxDockWidth = constraints.maxWidth
+        val density = LocalDensity.current
+        val navigationLayout = rememberGalleryNavigationLayout(tab, navigationState, maxDockWidth, powerSaveMode)
+        val textMeasurer = rememberTextMeasurer()
+        val labelStyle = MaterialTheme.typography.labelSmall
+        val actions = activeActions ?: retainedActions
+        val labels = actions.map { it.shortLabel }
+        val actionWidth = remember(textMeasurer, labelStyle, labels, density) {
+            val labelWidth = labels.maxOfOrNull { textMeasurer.measure(AnnotatedString(it), labelStyle).size.width } ?: 0
+            with(density) {
+                val slot = maxOf(DockActionMinWidth, labelWidth.toDp() + 12.dp)
+                (2 * DockItemPadding.value + slot.value * labels.size + DockActionGap.value * (labels.size - 1).coerceAtLeast(0)).dp
             }
-            val color = if (expansion == 0f) colors.primaryContainer else lerp(colors.primaryContainer, colors.secondaryContainer, expansion)
-            val collapsed = 1f - expansion
-            val padding = DockItemPadding.toPx()
-            val gap = DockFilterGap.toPx()
-            val count = MediaTypeFilter.entries.size
-            val filterWidth = minOf(size.width, DockFilterWidth.toPx())
-            val buttonWidth = ((filterWidth - 2 * padding - (count - 1) * gap) / count).coerceAtLeast(0f)
-            val direction = if (layoutDirection == LayoutDirection.Ltr) 1 else -1
-            val centerOffset = (highlightSlot - (count - 1) / 2f) * (buttonWidth + gap) * collapsed * direction
-            val width = size.width - (size.width - buttonWidth) * collapsed
-            val insetY = minOf(padding, size.height / 2f) * collapsed
-            val height = size.height - 2 * insetY
-            drawRoundRect(
-                color = color.copy(alpha = opacity),
-                topLeft = Offset((size.width - width) / 2f + centerOffset, insetY),
-                size = Size(width, height),
-                cornerRadius = CornerRadius(height / 2f),
-            )
-        },
-        contentAlignment = Alignment.Center,
-        transitionSpec = {
-            if (powerSaveMode) {
-                (EnterTransition.None togetherWith ExitTransition.None).using(null)
-            } else {
-                (fadeIn(tween(130, delayMillis = 50)) togetherWith fadeOut(tween(85)))
-                    .using(SizeTransform { _, _ -> tween(DockModeMillis) })
+        }
+        val targetActionWidth = with(density) { actionWidth.toPx().coerceAtMost(maxDockWidth.toFloat()) }
+        val actionsOnly = transition.currentState == GalleryDockMode.Actions && mode == GalleryDockMode.Actions
+        val actionWidthState = animateFloatAsState(
+            targetActionWidth,
+            if (actionsOnly) dockModeAnimation(powerSaveMode) else snap(),
+            label = "Dock action row width",
+        )
+        val pad = with(density) { DockItemPadding.toPx() }
+        val gap = with(density) { DockFilterGap.toPx() }
+        val filterWidth = with(density) { DockFilterWidth.toPx().coerceAtMost(maxDockWidth.toFloat()) }
+        val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
+
+        fun geometry(): GalleryDockGeometry {
+            val action = actionsWeight.value.coerceIn(0f, 1f)
+            val navigation = navigationWeight.value.coerceIn(0f, 1f).coerceAtMost(1f - action)
+            val dockWidth = if (actionsOnly) actionWidthState.value else targetActionWidth
+            val actionGeometry = GalleryDockGeometry(dockWidth, -dockWidth / 2f, dockWidth / 2f, 0f)
+            if (action == 1f) return actionGeometry
+            val buttonWidth = ((filterWidth - 2f * pad - 2f * gap) / 3f).coerceAtLeast(0f)
+            val center = (highlightSlot.value - 1f) * (buttonWidth + gap) * direction
+            var browseGeometry = GalleryDockGeometry(filterWidth, center - buttonWidth / 2f, center + buttonWidth / 2f, pad)
+            if (navigation > 0f) {
+                val root = navigationLayout.value
+                val rootLeft = root.pillLeft - root.width / 2f
+                val rootGeometry = GalleryDockGeometry(root.width, rootLeft, rootLeft + root.pillWidth, pad)
+                browseGeometry = browseGeometry.interpolate(rootGeometry, navigation / (1f - action))
             }
-        },
-    ) { displayed ->
-        val activeContent = content.takeIf { displayed == mode }
-        var retainedContent by remember { mutableStateOf(activeContent) }
-        SideEffect { if (activeContent != null) retainedContent = activeContent }
-        val interactive = activeContent != null && !sheetOwnsDock
-        Box(
-            if (interactive) Modifier else Modifier
-                .clearAndSetSemantics { }
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                        }
+            return browseGeometry.interpolate(actionGeometry, action)
+        }
+
+        transition.AnimatedContent(
+            modifier = Modifier
+                .clip(CircleShape)
+                .drawBehind {
+                    val bounds = geometry()
+                    val left = size.width / 2f + bounds.highlightLeft
+                    val right = size.width / 2f + bounds.highlightRight
+                    val inset = bounds.verticalInset
+                    drawRoundRect(
+                        color = colors.primaryContainer,
+                        topLeft = Offset(left, inset),
+                        size = Size((right - left).coerceAtLeast(0f), (size.height - 2f * inset).coerceAtLeast(0f)),
+                        cornerRadius = CornerRadius((size.height / 2f - inset).coerceAtLeast(0f)),
+                    )
+                }
+                .layout { measurable, constraints ->
+                    // Content is measured at its natural width; only the common outer geometry is animated.
+                    // Removing the outgoing content cannot change the outer size or the highlight.
+                    val child = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    val width = constraints.constrainWidth(geometry().width.roundToInt())
+                    val height = GalleryDockHeight.roundToPx()
+                    // The dock already owns its padding and 48 dp button height. Do not let
+                    // the toolbar interpret the centered outgoing/incoming buttons' alignment
+                    // lines as extra touch-target padding while the dock changes width.
+                    layout(width, height, alignmentLines = DockAlignmentLines) {
+                        child.place((width - child.width) / 2, (height - child.height) / 2)
                     }
                 },
             contentAlignment = Alignment.Center,
-        ) {
-            when (val shown = activeContent ?: retainedContent) {
-                GalleryDockContent.Navigation -> RevealGalleryNavigation(tab, navigationState,
-                    onSelect = { if (interactive) onNavigate(it) }, enabled = interactive)
-                is GalleryDockContent.Filter -> GalleryFilterButtons(shown.filter, interactive)
-                is GalleryDockContent.Actions -> GalleryActionButtons(shown.actions, interactive, powerSaveMode)
-                null -> Unit
+            transitionSpec = {
+                if (powerSaveMode) {
+                    (EnterTransition.None togetherWith ExitTransition.None).using(null)
+                } else {
+                    (fadeIn(tween(130, delayMillis = 50)) togetherWith fadeOut(tween(85))).using(null)
+                }
+            },
+        ) { displayed ->
+            val activeContent = content.takeIf { displayed == mode }
+            var retainedContent by remember { mutableStateOf(activeContent) }
+            SideEffect { if (activeContent != null) retainedContent = activeContent }
+            val interactive = activeContent != null && !sheetOwnsDock
+            Box(
+                // Both fades use the same centered measurement space. Otherwise
+                // AnimatedContent can change its internal alignment when the wider
+                // incoming row is first measured, before the outer width starts moving.
+                Modifier.fillMaxWidth().then(
+                    if (interactive) Modifier else Modifier
+                        .clearAndSetSemantics { }
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                                }
+                            }
+                        },
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                when (val shown = activeContent ?: retainedContent) {
+                    GalleryDockContent.Navigation -> RevealGalleryNavigation(tab, navigationState, navigationLayout,
+                        onSelect = { if (interactive) onNavigate(it) }, enabled = interactive)
+                    is GalleryDockContent.Filter -> GalleryFilterButtons(shown.filter, interactive)
+                    is GalleryDockContent.Actions -> GalleryActionButtons(shown.actions, interactive, powerSaveMode, actionWidth)
+                    null -> Unit
+                }
             }
         }
     }
@@ -276,11 +381,11 @@ private fun GalleryFilterButtons(filter: GalleryMediaFilter, enabled: Boolean) {
 }
 
 @Composable
-private fun GalleryActionButtons(actions: List<GalleryDockAction>, enabled: Boolean, powerSaveMode: Boolean) {
+private fun GalleryActionButtons(actions: List<GalleryDockAction>, enabled: Boolean, powerSaveMode: Boolean, width: Dp) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.width((16 + actions.size * 58).dp).height(GalleryDockHeight).padding(DockItemPadding),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        Modifier.width(width).height(GalleryDockHeight).padding(DockItemPadding),
+        horizontalArrangement = Arrangement.spacedBy(DockActionGap),
     ) {
         actions.forEach { action ->
             val interactions = remember { MutableInteractionSource() }
@@ -290,8 +395,8 @@ private fun GalleryActionButtons(actions: List<GalleryDockAction>, enabled: Bool
                 if (powerSaveMode) snap() else GalleryMotion.layout(),
                 label = "Dock action press",
             )
-            val foreground = if (action.checked) colors.onPrimaryContainer else colors.onSecondaryContainer
-            val background = if (action.checked) colors.primaryContainer else Color.Transparent
+            val foreground = colors.onPrimaryContainer
+            val background = if (action.checked) foreground.copy(alpha = .14f) else Color.Transparent
             val pressOpacity by animateFloatAsState(
                 if (pressed) .12f else 0f,
                 if (powerSaveMode) snap() else tween(if (pressed) 90 else 150),
@@ -311,7 +416,7 @@ private fun GalleryActionButtons(actions: List<GalleryDockAction>, enabled: Bool
                 Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     if (action.showProgress) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Box(Modifier.size(21.dp), contentAlignment = Alignment.Center) { action.icon() }
-                    DockLabel(action.shortLabel)
+                    DockLabel(action.shortLabel, maxLines = 2)
                 }
             }
         }
@@ -319,12 +424,12 @@ private fun GalleryActionButtons(actions: List<GalleryDockAction>, enabled: Bool
 }
 
 @Composable
-private fun DockLabel(label: String) {
+private fun DockLabel(label: String, maxLines: Int = 1) {
     Text(
         label,
         modifier = Modifier.clearAndSetSemantics { },
         style = MaterialTheme.typography.labelSmall,
-        maxLines = 1,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         textAlign = TextAlign.Center,
     )

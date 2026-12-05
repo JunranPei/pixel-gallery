@@ -2168,13 +2168,13 @@ private fun MainScaffoldContent(
                 albumGroupDockProgress.floatValue > .001f
         }
     }
-    LaunchedEffect(currentScreen, showRootNavigation) {
-        if (!showRootNavigation) {
+    LaunchedEffect(currentScreen, showGalleryDock, showRootNavigation) {
+        if (!showGalleryDock) {
             navigationReveal.reset(rootNavigationTab.side)
-        } else if (rootNavigationTab.side != 0 && navigationReveal.anchor != rootNavigationTab.side) {
+            scrollBehavior.state.offset = 0f
+        } else if (showRootNavigation && rootNavigationTab.side != 0 && navigationReveal.anchor != rootNavigationTab.side) {
             navigationReveal.settle(rootNavigationTab.side)
         }
-        scrollBehavior.state.offset = 0f
     }
     val density = LocalDensity.current
     val routeHeaderScrollBehavior = topBarScrollBehavior
@@ -2265,7 +2265,7 @@ private fun MainScaffoldContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = baseRouteTopInset)
-                    .then(if (showRootNavigation) Modifier.nestedScroll(scrollBehavior) else Modifier)
+                    .then(if (showRootNavigation && rootNavigationTab.side == 0) Modifier.nestedScroll(scrollBehavior) else Modifier)
                     .then(if (detailToolbarLocked) Modifier else Modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection))
                     .drawWithContent {
                         // Hide the route decorations together with its content.
