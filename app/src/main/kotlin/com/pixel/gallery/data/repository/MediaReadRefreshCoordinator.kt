@@ -8,11 +8,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Batch presentation reads, never the durable per-file database writes. */
 @Singleton
 class MediaReadRefreshCoordinator @Inject constructor() {
-    private data class Window(val holders: Int = 0, val revision: Long = 0)
+    private data class Window(val holders: Int = 0, val revision: Long = 0, val labelRevision: Long = 0)
     private val window = MutableStateFlow(Window())
     private val lock = Any()
     val isHeld: Boolean get() = window.value.holders > 0
@@ -32,15 +34,19 @@ class MediaReadRefreshCoordinator @Inject constructor() {
 
     fun publish() = synchronized(lock) { window.value = window.value.copy(revision = window.value.revision + 1) }
 
+    fun publishLabels() = synchronized(lock) { window.value = window.value.copy(labelRevision = window.value.labelRevision + 1) }
+
     suspend fun awaitIdle() { window.first { it.holders == 0 } }
 
-    fun refreshes(changes: Flow<*>): Flow<Unit> = flow {
+    fun refreshes(changes: Flow<*>, includeLabelEdits: Boolean = false): Flow<Unit> = flow {
         var initial = true
         var revision = -1L
-        combine(changes, window) { _, state -> state }.collect { state ->
-            if (initial || state.holders == 0 || state.revision != revision) {
+        val relevantWindow = window.map { if (includeLabelEdits) it else it.copy(labelRevision = 0) }.distinctUntilChanged()
+        combine(changes, relevantWindow) { _, state -> state }.collect { state ->
+            val nextRevision = state.revision + state.labelRevision
+            if (initial || state.holders == 0 || nextRevision != revision) {
                 initial = false
-                revision = state.revision
+                revision = nextRevision
                 emit(Unit)
             }
         }

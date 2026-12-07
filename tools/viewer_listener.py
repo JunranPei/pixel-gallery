@@ -36,6 +36,13 @@ class Listener:
               '-f','0x40000000','--es','command',command,'--es','request_id',nonce]
         for key,value in extras.items():args += ['--el' if isinstance(value,int) else '--es',key,str(value)]
         raw=self.run(*args)
+        error_match=re.search(rb'GALLERY_DIAG_ERROR:([A-Za-z0-9+/=]+)',raw)
+        if error_match:
+            try:
+                failure=json.loads(base64.b64decode(error_match[1]))
+                raise RuntimeError('本体诊断请求失败：'+failure.get('type','')+' '+failure.get('message',''))
+            except (ValueError,UnicodeDecodeError):
+                raise RuntimeError('本体诊断请求失败：'+error_match[1].decode(errors='replace'))
         match=re.search(rb'GALLERY_DIAG_V2:([A-Za-z0-9+/=]+)',raw)
         if not match:
             raise RuntimeError('现有进程的接口未响应；没有启动或刷新应用。')
@@ -99,9 +106,12 @@ def devices(adb=DEFAULT_ADB):
     return [l.split()[0] for l in data.splitlines()[1:] if len(l.split())>=2 and l.split()[1]=='device']
 
 def gui():
+    if os.name=='nt':
+        import ctypes
+        ctypes.windll.user32.SetProcessDPIAware()
     import tkinter as tk
     from tkinter import ttk, filedialog
-    window = tk.Tk(); window.title('相册诊断监听器'); window.geometry('620x340')
+    window = tk.Tk(); window.title('相册诊断监听器'); window.geometry('800x460')
     frame=ttk.Frame(window,padding=16); frame.pack(fill='both',expand=True)
     serial=tk.StringVar(); package=tk.StringVar(value=DEFAULT_PACKAGE)
     output=tk.StringVar(value=str(Path.home()/'Documents'/'GalleryDiagnostics'))
@@ -154,11 +164,34 @@ def gui():
     row=ttk.Frame(frame); row.grid(row=3,column=0,columnspan=3,pady=18)
     for text,action in [('连接 / 状态','status'),('开启记录','start'),('停止记录','stop'),('读取记录','collect')]:
         button=ttk.Button(row,text=text,command=lambda a=action:operation(a));button.pack(side='left',padx=4);buttons.append(button)
+    def dynamic():
+        from dynamic_listener.gui import open_window
+        open_window(window,serial.get(),package.get(),output.get())
+    ttk.Button(row,text='通用动态监听',command=dynamic).pack(side='left',padx=4)
     ttk.Label(frame,textvariable=message,wraplength=570,justify='left').grid(row=4,column=0,columnspan=3,sticky='w')
     ttk.Label(frame,text='关闭此窗口不会停止手机记录；需要停止时点击“停止记录”。',wraplength=570).grid(row=5,column=0,columnspan=3,sticky='w',pady=12)
+    def close_window():
+        panels = [w for w in window.winfo_children() if hasattr(w, '_dynamic_client')]
+        if not panels:
+            window.destroy()
+            return
+        def panel_destroyed(event):
+            if event.widget in panels:
+                panels.remove(event.widget)
+                if not panels and not any(hasattr(w, '_dynamic_client') for w in window.winfo_children() if w not in (event.widget,)):
+                    window.after_idle(window.destroy)
+        for panel in panels[:]:
+            panel.bind('<Destroy>', panel_destroyed)
+            panel._dynamic_close()
+    window.protocol('WM_DELETE_WINDOW',close_window)
     frame.columnconfigure(1,weight=1); refresh(); window.mainloop()
 
 if __name__=='__main__':
+    import sys
+    if len(sys.argv)>1 and sys.argv[1]=='dynamic':
+        from dynamic_listener.client import main
+        main(sys.argv[2:])
+        sys.exit(0)
     p=argparse.ArgumentParser()
     p.add_argument('action',nargs='?',choices=['status','start','stop','collect'])
     p.add_argument('--serial');p.add_argument('--package',default=DEFAULT_PACKAGE)

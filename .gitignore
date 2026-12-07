@@ -43,6 +43,11 @@ fastlane/slather
 
 # Private agent instructions
 /.agents/
+/tools/dynamic_listener/node_modules/
+/tools/dynamic_listener/agent.bundle.js
+/tools/dynamic_listener/agent-manifest.json
+/tools/dynamic_listener/__pycache__/
+/tools/diagnostics-tests/__pycache__/
 
 # APK Archives
 released_apks/

@@ -1,0 +1,36 @@
+{
+  "taskId": "zoom-memory",
+  "recordToFile": true,
+  "maxEvents": 1000,
+  "hooks": [{
+    "className": "com.pixel.gallery.ui.viewer.ViewerTransformStateStore",
+    "method": "checkpoint",
+    "parameterTypes": [],
+    "fields": ["states"],
+    "backtrace": true
+  }, {
+    "className": "com.pixel.gallery.data.repository.VideoSettingsRepository",
+    "method": "zoom",
+    "parameterTypes": ["boolean", "java.lang.String"],
+    "resultFields": ["scale", "baseFitScale", "centerX", "centerY", "sourceWidth", "sourceHeight"],
+    "backtrace": false
+  }, {
+    "className": "com.pixel.gallery.data.repository.VideoSettingsRepository",
+    "method": "saveZoom",
+    "parameterTypes": ["boolean", "java.lang.String", "com.pixel.gallery.data.repository.SavedViewerZoom"],
+    "argumentFields": {"2": ["scale", "baseFitScale", "centerX", "centerY", "sourceWidth", "sourceHeight"]},
+    "backtrace": false
+  }, {
+    "className": "com.pixel.gallery.data.repository.VideoSettingsRepository",
+    "method": "writeMemory",
+    "parameterTypes": ["java.lang.String", "java.lang.String"],
+    "where": [{"argument": 0, "contains": ":zoom:"}],
+    "backtrace": false
+  }, {
+    "className": "android.app.SharedPreferencesImpl$EditorImpl",
+    "method": "remove",
+    "parameterTypes": ["java.lang.String"],
+    "where": [{"argument": 0, "contains": ":zoom:"}],
+    "backtrace": false
+  }]
+}

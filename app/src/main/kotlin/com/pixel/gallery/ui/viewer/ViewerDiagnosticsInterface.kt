@@ -31,9 +31,12 @@ internal object ViewerDiagnosticsInterface {
                             val response = handle(context, intent).put("requestId",intent.getStringExtra("request_id"))
                             pending.resultCode = Activity.RESULT_OK
                             pending.resultData = "GALLERY_DIAG_V2:"+Base64.encodeToString(response.toString().toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-                        } catch (error: Exception) {
+                        } catch (error: Throwable) {
                             pending.resultCode = Activity.RESULT_CANCELED
-                            pending.resultData = "GALLERY_DIAG_ERROR:"+error.javaClass.simpleName
+                            val failure = JSONObject().put("type",error.javaClass.simpleName)
+                                .put("message",error.message ?: "")
+                            pending.resultData = "GALLERY_DIAG_ERROR:"+Base64.encodeToString(
+                                failure.toString().toByteArray(Charsets.UTF_8),Base64.NO_WRAP)
                         } finally { pending.finish() }
                     }, "viewer-diagnostic-request").apply { priority = Thread.MIN_PRIORITY }.start()
                 }
@@ -46,6 +49,7 @@ internal object ViewerDiagnosticsInterface {
             receiver?.let(app::unregisterReceiver)
             receiver = null
             ViewerMemoryDiagnostics.setEnabled(app, false)
+            DynamicDiagnostics.closeAsync()
         }
     }
 
@@ -54,6 +58,7 @@ internal object ViewerDiagnosticsInterface {
             context.packageManager.getPackageInfo(context.packageName,0)))
         .put("pid",Process.myPid()).put("interfaceOpen",isOpen)
         .put("enabled",ViewerMemoryDiagnostics.isEnabled).put("performanceSampling",ViewerLoadMetrics.isEnabled)
+        .put("dynamic",DynamicDiagnostics.status(context))
 
     /** No navigation, repository refresh, media scan or process restart is invoked here. */
     internal fun handle(context: Context, intent: Intent): JSONObject {
@@ -63,6 +68,8 @@ internal object ViewerDiagnosticsInterface {
             "status" -> Unit
             "start" -> ViewerMemoryDiagnostics.setEnabled(context,true)
             "stop" -> ViewerMemoryDiagnostics.setEnabled(context,false)
+            "dynamic-open" -> return status(context).put("dynamic",DynamicDiagnostics.open(context))
+            "dynamic-close" -> return status(context).put("dynamic",DynamicDiagnostics.close(context))
             "capture" -> {
                 ViewerMemoryDiagnostics.flush()
                 val export = File(folder,"export").apply { mkdirs() }

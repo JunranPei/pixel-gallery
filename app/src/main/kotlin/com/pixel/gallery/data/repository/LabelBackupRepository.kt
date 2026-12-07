@@ -179,6 +179,7 @@ class LabelBackupRepository @Inject constructor(
                 currentCoroutineContext().ensureActive()
                 LabelImportResult(ids.size, addedLabels, links.size)
             }
+            if (result.linksAdded > 0) mediaRepository.readRefreshes.publishLabels()
             preview.backup.groups?.let { groups ->
                 var illustrations = emptyMap<String, Int>()
                 settings.updateAlbumGrouping { current ->

@@ -8,6 +8,36 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MediaReadRefreshCoordinatorTest {
+    @Test fun `label edits refresh memberships and favourites without rereading media or trash`() = runBlocking {
+        val gate = MediaReadRefreshCoordinator()
+        val changes = MutableSharedFlow<Int>(replay = 1).apply { emit(0) }
+        val counts = IntArray(4)
+        val jobs = (0..3).map { index -> launch {
+            gate.refreshes(changes, includeLabelEdits = index >= 2).collect { counts[index]++ }
+        } }
+        suspend fun drain() { repeat(30) { yield() } }
+        try {
+            drain()
+            assertArrayEquals(intArrayOf(1, 1, 1, 1), counts)
+            gate.publishLabels()
+            drain()
+            assertArrayEquals(intArrayOf(1, 1, 2, 2), counts)
+            val batch = gate.hold()
+            try {
+                drain()
+                val before = counts.copyOf()
+                gate.publishLabels()
+                drain()
+                assertArrayEquals(intArrayOf(before[0], before[1], before[2] + 1, before[3] + 1), counts)
+                assertTrue(gate.isHeld)
+                gate.publish()
+                drain()
+                assertEquals(before[0] + 1, counts[0])
+                assertEquals(before[1] + 1, counts[1])
+            } finally { batch.close() }
+        } finally { jobs.forEach { it.cancelAndJoin() } }
+    }
+
     @Test fun `a thousand commits do not read the library during a batch and boundary reads latest`() = runBlocking {
         val gate = MediaReadRefreshCoordinator()
         val changes = MutableSharedFlow<Int>(replay = 1).apply { emit(0) }

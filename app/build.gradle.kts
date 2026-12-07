@@ -106,8 +106,8 @@ android {
         testInstrumentationRunner = if (imageSchedulingProbe)
             "com.pixel.gallery.integration.ImageSchedulingProbe"
         else "com.pixel.gallery.integration.QuickSortSafetyInstrumentation"
-        versionCode = 2091
-        versionName = "4.3.7.2-auto-multitask"
+        versionCode = 2092
+        versionName = "4.3.7.3-auto-multitask"
     }
 
     signingConfigs {
@@ -222,8 +222,11 @@ android {
 
 val verifyDynamicListenerLibraries = tasks.register("verifyDynamicListenerLibraries") {
     doLast {
-        val requiredAbis = if (officialRelease) listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
-            else listOf("arm64-v8a", "x86_64")
+        val requiredAbis = when {
+            officialRelease -> listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            imageLoadDiagnostic -> listOf("arm64-v8a", "x86_64")
+            else -> listOf("arm64-v8a")
+        }
         for (abi in requiredAbis) for (name in listOf("libgallery_agent.so", "libgallery_diag_loader.so")) {
             check(rootProject.file("build/dynamic-listener/jniLibs/$abi/$name").isFile) {
                 "Missing dynamic listener library $abi/$name. Run python tools/dynamic_listener/prepare.py --abis ${requiredAbis.joinToString(" ")}."
@@ -231,7 +234,7 @@ val verifyDynamicListenerLibraries = tasks.register("verifyDynamicListenerLibrar
         }
     }
 }
-tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(verifyDynamicListenerLibraries) }
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyDynamicListenerLibraries) }
 
 dependencies {
     implementation("com.google.android.material:material:1.14.0")

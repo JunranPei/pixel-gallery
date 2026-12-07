@@ -1,0 +1,12 @@
+{
+  "taskId": "window-lifecycle",
+  "recordToFile": true,
+  "maxEvents": 1000,
+  "hooks": [{
+    "className": "android.app.Activity",
+    "method": "onResume",
+    "parameterTypes": [],
+    "fields": ["mResumed"],
+    "backtrace": false
+  }]
+}

@@ -24,7 +24,8 @@ class LabelRepository @Inject constructor(
     private val readRefreshes: MediaReadRefreshCoordinator = MediaReadRefreshCoordinator(),
 ) {
     val labels = dao.observeLabels()
-    val memberships = readRefreshes.refreshes(dao.observeMembershipChanges()).map { dao.getMemberships() }
+    val memberships = readRefreshes.refreshes(dao.observeMembershipChanges(), includeLabelEdits = true)
+        .coalesceMediaInvalidations().map { dao.getMemberships() }
 
     suspend fun createLabel(name: String): Long = database.withTransaction {
         insertLabel(name, dao.getLabels())
@@ -70,7 +71,7 @@ class LabelRepository @Inject constructor(
             }
         }
         touched
-    }.also { readRefreshes.publish() }
+    }.also { readRefreshes.publishLabels() }
 
     private suspend fun insertLabel(name: String, current: List<LabelEntry>): Long {
         validateName(name, current)

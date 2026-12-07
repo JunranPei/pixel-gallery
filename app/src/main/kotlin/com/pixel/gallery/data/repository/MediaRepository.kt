@@ -7,6 +7,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.util.AtomicFile
+import android.system.Os
 import android.os.Bundle
 import android.os.Environment
 import android.provider.DocumentsContract
@@ -83,6 +85,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
@@ -189,11 +192,14 @@ class MediaRepository @Inject constructor(
             }
         }
 
+    private val vaultReadRefreshes = MediaReadRefreshCoordinator()
+
     init {
         repositoryScope.launch(Dispatchers.IO) {
             try {
                 recoverInterruptedReplacements()
                 recoverInterruptedMoves()
+                withMediaMutation(refreshOnFinish = false) { recoverInterruptedVaultRestores() }
                 val protectedIds = pendingMoveSourceIds()
                 val allPaths = mediaDao.getAllMediaPaths()
                 val missingEntries = allPaths.filter { entry ->
@@ -273,7 +279,7 @@ class MediaRepository @Inject constructor(
     }
 
     val favourites: StateFlow<List<MediaEntry>> = combine(
-        readRefreshes.refreshes(mediaDao.observeFavouritesChanges()).coalesceMediaInvalidations().map { mediaDao.getFavouritesPaged() },
+        readRefreshes.refreshes(mediaDao.observeFavouritesChanges(), includeLabelEdits = true).coalesceMediaInvalidations().map { mediaDao.getFavouritesPaged() },
         settingsRepository.excludedFolders,
         settingsRepository.hiddenFolders,
     ) { entries, excluded, hidden ->
@@ -302,10 +308,12 @@ class MediaRepository @Inject constructor(
 
     suspend fun addFavourite(id: Long) = withValidLabelMedia(setOf(id)) {
         mediaDao.addFavourite(com.pixel.gallery.data.local.entity.FavouriteEntry(id))
+        readRefreshes.publishLabels()
     }
 
     suspend fun removeFavourite(id: Long) = withValidLabelMedia(setOf(id)) {
         mediaDao.removeFavourite(id)
+        readRefreshes.publishLabels()
     }
 
     suspend fun renameAlbum(path: String, name: String) {
@@ -394,7 +402,7 @@ class MediaRepository @Inject constructor(
     }
 
     /** Serialize label writes with moves and reject stale IDs held by another window. */
-    suspend fun <T> withValidLabelMedia(contentIds: Set<Long>, block: suspend () -> T): T = withMediaMutation {
+    suspend fun <T> withValidLabelMedia(contentIds: Set<Long>, block: suspend () -> T): T = withMediaMutation(refreshOnFinish = false) {
         withContext(Dispatchers.IO) {
             val entries = contentIds.toList().chunked(400).flatMap { mediaDao.getEntriesByIds(it) }
             val entryIds = entries.mapTo(hashSetOf()) { it.contentId }
@@ -557,6 +565,10 @@ class MediaRepository @Inject constructor(
             val deletedIds = mutableListOf<Long>()
             val failedIds = mutableListOf<Long>()
             ids.distinct().forEach { id ->
+                if (!recoverVaultRestore(id)) {
+                    failedIds += id
+                    return@forEach
+                }
                 val entry = mediaDao.getVaultEntry(id)
                 val file = entry?.let { java.io.File(it.vaultPath) }
                 val deleted = entry != null && file != null &&
@@ -577,6 +589,7 @@ class MediaRepository @Inject constructor(
     // --- Vault ---
     suspend fun moveToVault(entry: MediaEntry): Boolean = withMediaMutation {
         withContext(Dispatchers.IO) {
+        if (!recoverVaultRestore(entry.contentId)) return@withContext false
         val vaultDir = java.io.File(context.getExternalFilesDir(null), "vault")
         if (!vaultDir.exists()) vaultDir.mkdirs()
         
@@ -625,106 +638,179 @@ class MediaRepository @Inject constructor(
     }
 
     suspend fun restoreFromVault(id: Long): Boolean = withMediaMutation {
-        withContext(Dispatchers.IO) {
-        val vaultEntry = mediaDao.getVaultEntry(id) ?: return@withContext false
-        val vaultFile = java.io.File(vaultEntry.vaultPath)
-        if (!vaultFile.isFile) return@withContext false
-
-        val requestedFile = java.io.File(vaultEntry.originalPath)
-        val destinationDirectory = requestedFile.parentFile ?: return@withContext false
-        if (!destinationDirectory.exists() && !destinationDirectory.mkdirs()) return@withContext false
-        val originalFile = if (requestedFile.exists()) {
-            java.io.File(
-                destinationDirectory,
-                getAvailableTransferName(requestedFile.name) { candidate ->
-                    java.io.File(destinationDirectory, candidate).exists()
-                }
-            )
-        } else {
-            requestedFile
-        }
-        val vaultLastModified = vaultFile.lastModified()
-        var copiedDestination = false
-        
-        val restored = if (vaultFile.renameTo(originalFile)) {
-            true
-        } else {
-            try {
-                vaultFile.copyTo(originalFile, overwrite = false)
-                copiedDestination = true
-                if (!isVerifiedTransferSize(vaultFile.length(), originalFile.length())) {
-                    originalFile.delete()
-                    return@withContext false
-                }
-                originalFile.setLastModified(vaultLastModified)
-                vaultFile.delete() && !vaultFile.exists()
-            } catch (e: Exception) {
-                if (copiedDestination && originalFile.exists() && vaultFile.exists()) {
-                    originalFile.delete()
-                }
-                false
-            }
-        }
-
-        if (restored) {
-            val originalEntry = gson.fromJson(vaultEntry.entryJson, MediaEntry::class.java)
-            val uri = scanFile(originalFile, originalEntry.sourceMimeType)
-            if (uri == null) {
-                // Keep the vault record until the new ID is known, restoring the original location if possible.
-                originalFile.renameTo(vaultFile)
-                return@withContext false
-            }
-            val values = android.content.ContentValues().apply {
-                put(android.provider.MediaStore.MediaColumns.DATE_ADDED, originalEntry.dateAddedSecs)
-                put(android.provider.MediaStore.MediaColumns.DATE_MODIFIED, originalEntry.dateModifiedMillis / 1000)
-                originalEntry.sourceDateTakenMillis?.let { put("datetaken", it) }
-            }
-            runCatching { context.contentResolver.update(uri, values, null, null) }
-            migrateMediaLabels(id, uri)
-            relocatePersistentIndexes(vaultFile.absolutePath, originalFile.absolutePath)
-            mediaDao.deleteVaultEntry(id)
-            true
-        } else {
-            false
-        }
-        }
+        withContext(Dispatchers.IO) { restoreVaultItem(id) }
     }
 
     suspend fun restoreFromVaultBulk(ids: List<Long>): VaultRestoreResult = withContext(Dispatchers.IO) {
-        val restoredIds = mutableListOf<Long>()
-        val failedIds = mutableListOf<Long>()
-
-        ids.distinct().forEach { id ->
-            val restored = runCatching { restoreFromVault(id) }
-                .onFailure { error ->
-                    android.util.Log.e("MediaRepository", "Failed to restore vault item $id", error)
-                }
-                .getOrDefault(false)
-            if (restored) {
-                restoredIds += id
-            } else {
-                failedIds += id
+        val mediaWindow = readRefreshes.hold()
+        val vaultWindow = vaultReadRefreshes.hold()
+        try {
+            val restoredIds = mutableListOf<Long>()
+            val failedIds = mutableListOf<Long>()
+            for (id in ids.distinct()) {
+                val restored = withMediaMutation(refreshOnFinish = false) { restoreVaultItem(id) }
+                if (restored) restoredIds += id else failedIds += id
             }
+            VaultRestoreResult(restoredIds = restoredIds, failedIds = failedIds)
+        } finally {
+            vaultWindow.close()
+            mediaWindow.close()
         }
-
-        VaultRestoreResult(restoredIds = restoredIds, failedIds = failedIds)
     }
 
-    val vaultEntries: StateFlow<List<MediaEntry>> = mediaDao.getVaultEntries().map { list ->
-        list.map { 
-            val entry = gson.fromJson(it.entryJson, MediaEntry::class.java)
-            // Update entry to point to vault path for correct rendering
-            entry.copy(
-                path = it.vaultPath,
-                uri = Uri.fromFile(java.io.File(it.vaultPath)).toString(),
-                vaultOriginalPath = it.originalPath,
-            )
-        }.sortedByDescending { it.bestTimestamp }
-    }.stateIn(
-        scope = repositoryScope,
-        started = SharingStarted.Eagerly,
-        initialValue = emptyList()
+    private data class VaultFileIdentity(val device: Long, val inode: Long)
+    private data class VaultRestoreCheckpoint(
+        val id: Long,
+        val sourcePath: String,
+        val sourceIdentity: VaultFileIdentity,
+        val stagingPath: String,
+        val targetPath: String,
+        val mimeType: String,
+        val stagedIdentity: VaultFileIdentity? = null,
+        val targetUri: String? = null,
     )
+
+    private fun vaultFileIdentity(file: File): VaultFileIdentity =
+        Os.lstat(file.absolutePath).let { VaultFileIdentity(it.st_dev, it.st_ino) }
+
+    private fun vaultRestoreJournal(id: Long) =
+        AtomicFile(File(File(context.filesDir, "vault-restore-journal"), "$id.json"))
+
+    private fun saveVaultRestore(journal: AtomicFile, checkpoint: VaultRestoreCheckpoint) {
+        val output = journal.startWrite()
+        try {
+            output.write(gson.toJson(checkpoint).toByteArray(Charsets.UTF_8))
+            journal.finishWrite(output)
+        } catch (error: Exception) {
+            journal.failWrite(output)
+            throw error
+        }
+    }
+
+    private suspend fun restoreVaultItem(id: Long): Boolean {
+        if (!recoverVaultRestore(id)) return false
+        val journal = vaultRestoreJournal(id)
+        try {
+            val vaultEntry = mediaDao.getVaultEntry(id) ?: return false
+            val source = File(vaultEntry.vaultPath)
+            if (!source.isFile) return false
+            val entry = gson.fromJson(vaultEntry.entryJson, MediaEntry::class.java)
+            val requested = File(vaultEntry.originalPath)
+            val directory = requested.parentFile ?: return false
+            if (!directory.isDirectory && !directory.mkdirs()) return false
+            val target = getAvailableTarget(directory, requested.name)
+            val staging = File(directory, ".pixel-gallery-restore-${UUID.randomUUID()}.partial")
+            var checkpoint = VaultRestoreCheckpoint(id, source.absolutePath, vaultFileIdentity(source),
+                staging.absolutePath, target.absolutePath, entry.sourceMimeType)
+            saveVaultRestore(journal, checkpoint)
+            if (!source.renameTo(staging)) {
+                copyVaultRestoreFile(source, staging)
+            }
+            currentCoroutineContext().ensureActive()
+            checkpoint = checkpoint.copy(stagedIdentity = vaultFileIdentity(staging))
+            saveVaultRestore(journal, checkpoint)
+            Files.move(staging.toPath(), target.toPath())
+            val uri = scanFile(target, entry.sourceMimeType) ?: throw IOException("Restored file was not indexed")
+            val targetId = uri.lastPathSegment?.toLongOrNull() ?: throw IOException("Restored media has no ID")
+            checkpoint = checkpoint.copy(targetUri = uri.toString())
+            saveVaultRestore(journal, checkpoint)
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DATE_ADDED, entry.dateAddedSecs)
+                put(MediaStore.MediaColumns.DATE_MODIFIED, entry.dateModifiedMillis / 1000)
+                entry.sourceDateTakenMillis?.let { put("datetaken", it) }
+            }
+            runCatching { context.contentResolver.update(uri, values, null, null) }
+            currentCoroutineContext().ensureActive()
+            withContext(NonCancellable) {
+                mediaDao.commitVaultRestore(id, targetId)
+                recoverVaultRestore(id)
+            }
+            return true
+        } catch (error: Exception) {
+            withContext(NonCancellable) { recoverVaultRestore(id) }
+            if (error is CancellationException) throw error
+            android.util.Log.e("MediaRepository", "Vault restore failed for $id", error)
+            return false
+        }
+    }
+
+    private suspend fun recoverInterruptedVaultRestores() {
+        File(context.filesDir, "vault-restore-journal").listFiles().orEmpty()
+            .mapNotNull { it.name.substringBefore('.').toLongOrNull() }.distinct()
+            .forEach { recoverVaultRestore(it) }
+    }
+
+    private suspend fun recoverVaultRestore(id: Long): Boolean {
+        val journal = vaultRestoreJournal(id)
+        return try {
+            val checkpoint = try {
+                journal.openRead().bufferedReader().use {
+                    gson.fromJson(it, VaultRestoreCheckpoint::class.java)
+                }
+            } catch (error: FileNotFoundException) {
+                if (!journal.baseFile.exists() && !File(journal.baseFile.path + ".bak").exists()) return true
+                throw error
+            }
+            val source = File(checkpoint.sourcePath)
+            val staging = File(checkpoint.stagingPath)
+            val target = File(checkpoint.targetPath)
+            check(checkpoint.id == id && source.parentFile?.isDirectory == true &&
+                target.parentFile?.isDirectory == true)
+            if (mediaDao.getVaultEntry(id) == null) {
+                // Room committed the restore. Only remove the original we recorded.
+                check(target.isFile && vaultFileIdentity(target) == checkpoint.stagedIdentity)
+                if (source.exists() && vaultFileIdentity(source) == checkpoint.sourceIdentity) {
+                    relocatePersistentIndexes(source.absolutePath, target.absolutePath)
+                    check(source.delete())
+                } else if (!source.exists()) {
+                    relocatePersistentIndexes(source.absolutePath, target.absolutePath)
+                }
+            } else {
+                val ownsTarget = checkpoint.stagedIdentity != null &&
+                    target.exists() && vaultFileIdentity(target) == checkpoint.stagedIdentity
+                if (source.exists()) {
+                    check(vaultFileIdentity(source) == checkpoint.sourceIdentity)
+                    if (ownsTarget) check(target.delete())
+                } else {
+                    // If rename moved the only copy, put it back before cleaning anything.
+                    val onlyCopy = if (ownsTarget) target else staging
+                    val expected = checkpoint.stagedIdentity ?: checkpoint.sourceIdentity
+                    check(onlyCopy.isFile && vaultFileIdentity(onlyCopy) == expected &&
+                        onlyCopy.renameTo(source))
+                }
+                if (staging.exists()) check(staging.delete())
+                if (checkpoint.stagedIdentity != null && !target.exists()) {
+                    checkpoint.targetUri?.let { value ->
+                        context.contentResolver.delete(Uri.parse(value), "${MediaStore.MediaColumns.DATA} = ?",
+                            arrayOf(target.absolutePath))
+                    }
+                    // Also reconcile a scan that timed out locally but completed in MediaStore.
+                    android.media.MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath),
+                        arrayOf(checkpoint.mimeType), null)
+                }
+            }
+            journal.delete()
+            true
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            android.util.Log.e("MediaRepository", "Vault restore recovery retained its record for $id", error)
+            false
+        }
+    }
+
+    val vaultEntries: StateFlow<List<MediaEntry>> = vaultReadRefreshes.refreshes(mediaDao.observeVaultChanges())
+        .coalesceMediaInvalidations()
+        .map {
+            mediaDao.getVaultEntries().map { row ->
+                val entry = gson.fromJson(row.entryJson, MediaEntry::class.java)
+                entry.copy(
+                    path = row.vaultPath,
+                    uri = Uri.fromFile(File(row.vaultPath)).toString(),
+                    vaultOriginalPath = row.originalPath,
+                )
+            }.sortedByDescending { it.bestTimestamp }
+        }
+        .stateIn(repositoryScope, SharingStarted.Eagerly, emptyList())
 
     fun getContentResolver() = context.contentResolver
 

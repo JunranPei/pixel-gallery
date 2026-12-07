@@ -113,14 +113,23 @@ interface MediaDao {
             .sortedWith(compareByDescending<MediaEntry> { it.bestTimestamp }.thenByDescending { it.contentId })
 
     // --- Vault ---
+    @Query("SELECT EXISTS(SELECT 1 FROM vault)")
+    fun observeVaultChanges(): Flow<Int>
+
     @Query("SELECT * FROM vault")
-    fun getVaultEntries(): Flow<List<VaultEntry>>
+    suspend fun getVaultEntries(): List<VaultEntry>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertVaultEntry(entry: VaultEntry)
 
     @Query("DELETE FROM vault WHERE id = :id")
     suspend fun deleteVaultEntry(id: Long)
+
+    @Transaction
+    suspend fun commitVaultRestore(id: Long, targetId: Long) {
+        remapMediaLabels(id, targetId)
+        deleteVaultEntry(id)
+    }
 
     @Query("SELECT * FROM vault WHERE id = :id")
     suspend fun getVaultEntry(id: Long): VaultEntry?
