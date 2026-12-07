@@ -48,7 +48,8 @@ internal fun openingReadyListener(opening: ViewerOpeningTransition?, key: Viewer
 internal class ViewerOpeningTransition(val key: ViewerTransitionKey?, pending: Boolean,
     seed: ViewerOpeningSeed? = null,
     private val initialEffect: ViewerOpeningEffect = ViewerOpeningEffect.SCALE_FADE,
-    private val ratio: Float = 1f) {
+    private val ratio: Float = 1f,
+    private val retainVideoPreview: Boolean = false) {
     var isRunning by mutableStateOf(pending)
         private set
     var visual by mutableStateOf(if (pending) ViewerDismissVisual(imageAlpha = 0f,
@@ -60,7 +61,7 @@ internal class ViewerOpeningTransition(val key: ViewerTransitionKey?, pending: B
     private var capturedTarget = seed?.target.takeIf { pending }
     var windowOrigin = Offset.Zero
         set(value) { field = value; prepareFirstVisual() }
-    var preview by mutableStateOf(seed?.bitmap.takeIf { pending })
+    var preview by mutableStateOf(seed?.bitmap.takeIf { pending || retainVideoPreview })
         private set
     var contentReady by mutableStateOf(false)
         private set
@@ -72,6 +73,10 @@ internal class ViewerOpeningTransition(val key: ViewerTransitionKey?, pending: B
     fun drawn(mediaKey: ViewerTransitionKey?) {
         if (mediaKey == key && isRunning) contentDrawn = true
     }
+
+    fun clearVideoPreview() {
+        if (retainVideoPreview) preview = null
+    }
     fun resize(size: IntSize) {
         if (viewport != IntSize.Zero && viewport != size) cancel()
         viewport = size
@@ -79,12 +84,13 @@ internal class ViewerOpeningTransition(val key: ViewerTransitionKey?, pending: B
     }
     fun cancel() {
         job?.cancel()
+        preview = null
         finish()
     }
     private fun finish() {
         isRunning = false
         visual = ViewerDismissVisual()
-        preview = null
+        if (!retainVideoPreview) preview = null
         capturedTarget = null
         job = null
     }
@@ -149,7 +155,7 @@ internal fun ViewerOpeningPreview(opening: ViewerOpeningTransition) {
 @Composable
 internal fun rememberViewerOpeningTransition(entryId: Long, key: ViewerTransitionKey?,
     effect: ViewerOpeningEffect?, isForeground: Boolean, ratio: Float,
-    allowThumbnail: Boolean): ViewerOpeningTransition {
+    allowThumbnail: Boolean, retainVideoPreview: Boolean): ViewerOpeningTransition {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val registry = LocalViewerTransitions.current
@@ -159,9 +165,11 @@ internal fun rememberViewerOpeningTransition(entryId: Long, key: ViewerTransitio
             context.getSystemService(PowerManager::class.java)?.isPowerSaveMode != true
     }
     val opening = remember(entryId) {
-        val seed = registry?.consumeOpening(key)?.takeIf { allowThumbnail }
+        val seed = registry?.consumeOpening(key)?.takeIf { allowThumbnail || retainVideoPreview }
+        val initialEffect = if (!allowThumbnail && effect == ViewerOpeningEffect.THUMBNAIL)
+            ViewerOpeningEffect.SCALE_FADE else effect ?: ViewerOpeningEffect.NONE
         ViewerOpeningTransition(key, !consumed && allowed && effect != null && effect != ViewerOpeningEffect.NONE,
-            seed, effect ?: ViewerOpeningEffect.NONE, ratio)
+            seed, initialEffect, ratio, retainVideoPreview)
     }
     DisposableEffect(opening, registry, lifecycle) {
         registry?.opening = opening
@@ -182,7 +190,9 @@ internal fun rememberViewerOpeningTransition(entryId: Long, key: ViewerTransitio
         if (!isForeground) { consumed = true; opening.cancel(); return@LaunchedEffect }
         if (consumed || effect == null) return@LaunchedEffect
         consumed = true
-        if (!allowed || effect == ViewerOpeningEffect.NONE) opening.cancel()
+        if (!allowed || effect == ViewerOpeningEffect.NONE) {
+            if (opening.isRunning) opening.cancel()
+        }
         else opening.play(effect, registry, ratio, allowThumbnail)
     }
     return opening
