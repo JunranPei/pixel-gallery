@@ -2,12 +2,18 @@ package com.pixel.gallery.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
@@ -25,6 +31,7 @@ fun SelectionSearchField(
     onQueryChange: (String) -> Unit,
     placeholder: String,
     enabled: Boolean = true,
+    actionVisible: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -42,16 +49,33 @@ fun SelectionSearchField(
             singleLine = true,
             enabled = enabled,
         )
-        actions()
+        AnimatedVisibility(
+            visible = actionVisible,
+            enter = fadeIn(tween(180)) + expandHorizontally(tween(180)),
+            exit = fadeOut(tween(180)) + shrinkHorizontally(tween(180)),
+        ) {
+            actions()
+        }
     }
 }
 
 @Composable
-fun CreateAlbumFromQuery(query: String, enabled: Boolean, onCreate: () -> Unit) {
-    TextButton(onClick = onCreate, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-        Icon(Icons.Default.Add, null)
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.labels_new_from_query, query.trim()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+fun SelectionSearchAction(
+    label: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.height(48.dp),
+        shape = ExpressiveShapes.LargeIncreased,
+        contentPadding = PaddingValues(horizontal = 12.dp),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

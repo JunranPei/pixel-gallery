@@ -1,5 +1,6 @@
 package com.pixel.gallery.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -14,12 +15,16 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 
 @Stable
 internal class PopupMotionState(private val parent: PopupMotionState?, initialFraction: Float) {
     var fraction by mutableFloatStateOf(initialFraction)
     var opening by mutableStateOf(true)
     var requested by mutableStateOf(true)
+    var sheetPlaced by mutableStateOf(false)
     val interactive: Boolean get() = requested && parent?.interactive != false
     val displayedFraction: Float get() = fraction * (parent?.displayedFraction ?: 1f)
 }
@@ -28,7 +33,11 @@ internal val LocalPopupMotion = staticCompositionLocalOf<PopupMotionState?> { nu
 
 /** Keep only the outgoing popup payload until its exit finishes; no idle animation. */
 @Composable
-fun <T : Any> PopupPresence(value: T?, content: @Composable (T) -> Unit) {
+fun <T : Any> PopupPresence(
+    value: T?,
+    waitForSheetPlacement: Boolean = false,
+    content: @Composable (T) -> Unit,
+) {
     var retained by remember { mutableStateOf(value) }
     val parent = LocalPopupMotion.current
     val motion = remember(parent) {
@@ -45,19 +54,27 @@ fun <T : Any> PopupPresence(value: T?, content: @Composable (T) -> Unit) {
         if (!visible && retained == null) return@LaunchedEffect
         val from = motion.fraction
         motion.opening = visible
-        if (from == (if (visible) 1f else 0f)) {
-            if (!visible) retained = null
-            return@LaunchedEffect
+        val target = if (visible) 1f else 0f
+        if (from != target) {
+            if (visible && waitForSheetPlacement) {
+                snapshotFlow { motion.sheetPlaced }.first { it }
+                withFrameNanos { }
+                animateSheetEntrance(from) { motion.fraction = it }
+            } else {
+                animate(0f, 1f, animationSpec = tween(
+                    if (visible) OverflowMotion.OpenMillis else OverflowMotion.CloseMillis,
+                    easing = LinearEasing,
+                )) { progress, _ ->
+                    val response = OverflowMotion.responseFraction(progress, visible)
+                    motion.fraction = from + (target - from) * response
+                }
+            }
         }
-        animate(0f, 1f, animationSpec = tween(
-            if (visible) OverflowMotion.OpenMillis else OverflowMotion.CloseMillis,
-            easing = LinearEasing,
-        )) { progress, _ ->
-            val response = OverflowMotion.responseFraction(progress, visible)
-            motion.fraction = from + ((if (visible) 1f else 0f) - from) * response
+        motion.fraction = target
+        if (!visible) {
+            motion.sheetPlaced = false
+            retained = null
         }
-        motion.fraction = if (visible) 1f else 0f
-        if (!visible) retained = null
     }
     (value ?: retained)?.let { payload ->
         CompositionLocalProvider(LocalPopupMotion provides motion) { content(payload) }
@@ -65,8 +82,36 @@ fun <T : Any> PopupPresence(value: T?, content: @Composable (T) -> Unit) {
 }
 
 @Composable
-fun PopupPresence(visible: Boolean, content: @Composable () -> Unit) {
-    PopupPresence(Unit.takeIf { visible }) { content() }
+fun PopupPresence(
+    visible: Boolean,
+    waitForSheetPlacement: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    PopupPresence(Unit.takeIf { visible }, waitForSheetPlacement) { content() }
+}
+
+private suspend fun animateSheetEntrance(from: Float, onFrame: (Float) -> Unit) {
+    val clock = checkNotNull(coroutineContext[MonotonicFrameClock])
+    var lastTime = -1L
+    var animationTime = 0L
+    // Long layout or draw frames must not consume most of the entrance in one step.
+    val sheetClock = object : MonotonicFrameClock {
+        override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R =
+            clock.withFrameNanos { time ->
+                animationTime = if (lastTime < 0L) {
+                    time
+                } else {
+                    animationTime + (time - lastTime).coerceIn(1L, 24_000_000L)
+                }
+                lastTime = time
+                onFrame(animationTime)
+            }
+    }
+    withContext(sheetClock) {
+        animate(from, 1f, animationSpec = tween(300, easing = FastOutSlowInEasing)) { value, _ ->
+            onFrame(value)
+        }
+    }
 }
 
 @Composable
@@ -100,12 +145,16 @@ internal fun GalleryPopupDialog(
 
 /** Layer-only updates preserve text measurement and child composition while animating. */
 @Composable
-internal fun Modifier.popupMotion(origin: TransformOrigin = TransformOrigin.Center): Modifier {
+internal fun Modifier.popupMotion(
+    origin: TransformOrigin = TransformOrigin.Center,
+    slideFromBottom: Boolean = false,
+): Modifier {
     val motion = LocalPopupMotion.current ?: return this
     return graphicsLayer {
         val fraction = motion.displayedFraction
-        alpha = fraction.coerceIn(0f, 1f)
-        scaleX = .92f + .08f * fraction
+        alpha = if (slideFromBottom) 1f else fraction.coerceIn(0f, 1f)
+        translationY = if (slideFromBottom) size.height * (1f - fraction) else 0f
+        scaleX = if (slideFromBottom) 1f else .92f + .08f * fraction
         scaleY = scaleX
         transformOrigin = origin
     }.then(if (motion.interactive) Modifier else Modifier.clearAndSetSemantics {}.pointerInput(Unit) {

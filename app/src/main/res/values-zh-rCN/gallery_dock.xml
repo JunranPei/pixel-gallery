@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gallery_dock_transfer">移动或复制到</string>
+    <string name="gallery_dock_transfer_short">移动／复制</string>
+    <string name="gallery_dock_labels_short">编辑标签</string>
+    <string name="gallery_dock_pin">置顶</string>
+    <string name="gallery_dock_unpin">取消置顶</string>
+    <string name="gallery_dock_hide">隐藏</string>
+    <string name="gallery_dock_expand">展开</string>
+    <string name="gallery_dock_collapse">折叠</string>
+    <string name="gallery_dock_sort_group">排序组内相册</string>
+    <string name="gallery_dock_remove_label">移出标签</string>
+    <string name="gallery_dock_unlock">移出锁定文件夹</string>
+    <string name="gallery_dock_unlock_short">移出</string>
+</resources>

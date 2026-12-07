@@ -1,6 +1,5 @@
 package com.pixel.gallery.ui.transfer
 
-import com.pixel.gallery.ui.components.CreateAlbumFromQuery
 import com.pixel.gallery.model.canCreateAlbumFromQuery
 import com.pixel.gallery.ui.components.GalleryDialog
 import com.pixel.gallery.ui.components.ConfirmationReminder
@@ -108,6 +107,7 @@ import com.pixel.gallery.ui.components.GalleryScrollbar
 import com.pixel.gallery.ui.home.AlbumCoverCard
 import com.pixel.gallery.ui.components.SelectionGrid
 import com.pixel.gallery.ui.components.SelectionSearchField
+import com.pixel.gallery.ui.components.SelectionSearchAction
 import com.pixel.gallery.ui.components.LocalGalleryMessages
 import com.pixel.gallery.ui.components.SelectionBottomSheet
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -556,6 +556,15 @@ fun TransferDestinationContent(
             onQueryChange = onQueryChange,
             placeholder = stringResource(R.string.transfer_search),
             enabled = !isRunning && !isCreating,
+            actionVisible = canCreate,
+            actions = {
+                SelectionSearchAction(
+                    label = stringResource(R.string.transfer_new_album),
+                    icon = Icons.Filled.CreateNewFolder,
+                    enabled = !isRunning && !isCreating,
+                    onClick = onNewAlbum,
+                )
+            },
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             SelectionGrid(
@@ -565,9 +574,6 @@ fun TransferDestinationContent(
                 bottomPadding = 180.dp,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (canCreate) item(key = "create-album", span = { GridItemSpan(maxLineSpan) }) {
-                    CreateAlbumFromQuery(query, !isRunning && !isCreating, onNewAlbum)
-                }
                 createError?.let { error ->
                     item(key = "create-error", span = { GridItemSpan(maxLineSpan) }) {
                         Text(error, color = MaterialTheme.colorScheme.error)

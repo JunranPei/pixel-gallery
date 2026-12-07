@@ -16,27 +16,41 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.pixel.gallery.ui.theme.EmphasizedTypography
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.pixel.gallery.ui.home.PhotosScreen
 import com.pixel.gallery.ui.viewmodel.PhotosViewModel
 import com.pixel.gallery.ui.viewmodel.PhotosViewModel.GridItem
+import com.pixel.gallery.model.MediaTypeFilter
+import com.pixel.gallery.ui.components.GalleryMediaFilter
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FavouritesScreen(
     onBack: () -> Unit,
-    onNavigateToViewer: (Long) -> Unit,
+    onNavigateToViewer: (Long, MediaTypeFilter) -> Unit,
     selectedIds: Set<Long> = emptySet(),
     onSelectionChange: (Set<Long>) -> Unit = {},
     onToggleSelection: (Long) -> Unit = {},
     items: List<GridItem> = emptyList(),
     gridState: LazyGridState = rememberLazyGridState(),
+    bottomPadding: Dp = 0.dp,
     viewModel: PhotosViewModel = hiltViewModel()
 ): GalleryPageContent {
     val gridColumns by viewModel.favouritesGridColumns.collectAsState()
+    var mediaType by rememberSaveable { mutableStateOf(MediaTypeFilter.ALL) }
+    val scope = rememberCoroutineScope()
+    val displayedItems = remember(items, mediaType) { filterAlbumGridItems(items, "", mediaType) }
 
     return GalleryPage(
+        mediaFilter = GalleryMediaFilter(mediaType) { type ->
+            mediaType = type
+            onSelectionChange(emptySet())
+            scope.launch { gridState.scrollToItem(0) }
+        },
         topBar = {
 
                 GalleryHeader(
@@ -80,14 +94,17 @@ fun FavouritesScreen(
         } else {
             Box(modifier = Modifier.padding(innerPadding)) {
                 PhotosScreen(
-                    items = items,
-                    onNavigateToViewer = onNavigateToViewer,
+                    items = displayedItems,
+                    gridContextKey = mediaType,
+                    onNavigateToViewer = { onNavigateToViewer(it, mediaType) },
                     selectedIds = selectedIds,
                     onSelectionChange = onSelectionChange,
                     onToggleSelection = onToggleSelection,
                     columns = gridColumns,
                     onColumnsChange = { viewModel.setPageGridColumns("favourites", it) },
-                    state = gridState
+                    state = gridState,
+                    bottomPadding = bottomPadding,
+                    emptyMessage = emptyMediaTypeMessage(mediaType),
                 )
             }
         }

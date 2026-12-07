@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
@@ -28,25 +27,27 @@ internal fun VideoPresentation(
     keepScreenOn: Boolean,
 ) {
     val opening = LocalViewerOpening.current
-    val openingKey = opening?.key
-    val readyListener = remember(opening, openingKey) { openingReadyListener(opening, openingKey) }
-    val showSurface = opening?.isRunning != true && session?.firstFrame == true && presented && session.outputReadiness.isBuffered
+    val openingRunning = opening?.isRunning == true
+    val showSurface = !openingRunning && session?.firstFrame == true && presented && session.outputReadiness.isBuffered
+    val openingPreview = opening?.preview
     val cover = session?.retainedFrame
     val generation = session?.outputReadiness?.generation
     val mayClear = session?.retainedFrameMayClear == true
+    val canFinishHandoff = showSurface && (openingPreview != null || (cover != null && mayClear))
     val view = LocalView.current
     if (Build.VERSION.SDK_INT >= 29 && view.isHardwareAccelerated) {
-        DisposableEffect(session, cover, generation, showSurface, mayClear, view) {
+        DisposableEffect(session, cover, openingPreview, generation, canFinishHandoff, mayClear, view) {
             val observer = view.viewTreeObserver
             var active = true
-            val callback = if (session != null && cover != null && generation != null &&
-                showSurface && mayClear && observer.isAlive) Runnable {
+            val callback = if (session != null && generation != null &&
+                canFinishHandoff && observer.isAlive) Runnable {
                 // Frame-commit callbacks may run on RenderThread. Touch session state on main only.
                 view.post {
                     if (active) {
                         ViewerLoadMetrics.event("VIDEO_HANDOFF_COMMITTED",
                             "session=${session.id} generation=$generation")
-                        session.clearRetainedFrame(cover, generation)
+                        if (session.outputReadiness.canReveal(generation)) opening?.clearVideoPreview()
+                        if (cover != null) session.clearRetainedFrame(cover, generation)
                     }
                 }
             } else null
@@ -60,25 +61,37 @@ internal fun VideoPresentation(
             }
         }
     } else {
-        LaunchedEffect(session, cover, generation, showSurface, mayClear) {
-            if (session != null && cover != null && generation != null && showSurface && mayClear) {
+        LaunchedEffect(session, cover, openingPreview, generation, canFinishHandoff, mayClear) {
+            if (session != null && generation != null && canFinishHandoff) {
                 withFrameNanos { }
                 withFrameNanos { }
-                session.clearRetainedFrame(cover, generation)
+                if (session.outputReadiness.canReveal(generation)) opening?.clearVideoPreview()
+                if (cover != null) session.clearRetainedFrame(cover, generation)
             }
         }
-    }
-    if (cover == null && firstFrameModel != null && !showSurface) {
-        GlideImage(firstFrameModel, contentDescription = null, contentScale = ContentScale.Fit,
-            requestBuilderTransform = { it.dontTransform().format(DecodeFormat.PREFER_RGB_565)
-                .diskCacheStrategy(com.pixel.gallery.glide.DiagnosticCachePolicy.disk(DiskCacheStrategy.RESOURCE)).override(720)
-                .addListener(readyListener) },
-            modifier = Modifier.fillMaxSize())
     }
     session?.let { playback ->
         key(playback, playback.native) {
             VideoOutputSurface(playback, aspectRatio, texture, keepScreenOn,
-                Modifier.fillMaxSize().graphicsLayer { alpha = if (showSurface) 1f else 0f })
+                // Keep the output attached, and start drawing its window cutout only when ready.
+                Modifier.fillMaxSize().drawWithContent { if (showSurface) drawContent() })
+        }
+    }
+    if (cover == null && (!showSurface || openingPreview != null)) {
+        if (!openingRunning) {
+            openingPreview?.takeUnless { it.isRecycled }?.let { bitmap ->
+                Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize())
+            }
+        }
+        if (firstFrameModel != null) {
+            // The SurfaceView is composed separately from the animated, clipped poster.
+            val posterModifier = Modifier.fillMaxSize()
+                .then(if (openingRunning) Modifier.viewerVisualMotion { opening.visual } else Modifier)
+            GlideImage(firstFrameModel, contentDescription = null, contentScale = ContentScale.Fit,
+                requestBuilderTransform = { it.dontTransform().format(DecodeFormat.PREFER_RGB_565)
+                    .diskCacheStrategy(com.pixel.gallery.glide.DiagnosticCachePolicy.disk(DiskCacheStrategy.RESOURCE)).override(720) },
+                modifier = posterModifier)
         }
     }
     cover?.let { bitmap ->
