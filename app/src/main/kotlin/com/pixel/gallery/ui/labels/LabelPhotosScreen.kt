@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import com.pixel.gallery.R
 import com.pixel.gallery.data.local.entity.LabelEntry
 import com.pixel.gallery.ui.home.PhotosScreen
@@ -28,15 +29,17 @@ import com.pixel.gallery.ui.gallery.rememberAlbumSearch
 import com.pixel.gallery.ui.viewmodel.PhotosViewModel.GridItem
 import com.pixel.gallery.ui.components.GalleryOverflowButton
 import com.pixel.gallery.ui.components.GalleryMenuRow
+import com.pixel.gallery.ui.components.GalleryMediaFilter
 import com.pixel.gallery.ui.components.MediaTypeMenuSection
 import com.pixel.gallery.model.MediaTypeFilter
 import com.pixel.gallery.ui.gallery.filterAlbumGridItems
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LabelPhotosScreen(
     label: LabelEntry?, items: List<GridItem>?, selectedIds: Set<Long>, columns: Int,
-    gridState: LazyGridState, onBack: () -> Unit, onNavigateToViewer: (Long) -> Unit,
+    gridState: LazyGridState, onBack: () -> Unit, onNavigateToViewer: (Long, MediaTypeFilter, String) -> Unit,
     onSelectionChange: (Set<Long>) -> Unit, onToggleSelection: (Long) -> Unit,
     onColumnsChange: (Int) -> Unit, quickSort: QuickSortUiConfig?,
     onToggleQuickSort: () -> Unit,
@@ -46,16 +49,25 @@ fun LabelPhotosScreen(
     onSetCover: () -> Unit = {},
     isForeground: Boolean = true,
     selectionMode: Boolean = selectedIds.isNotEmpty(),
+    bottomPadding: Dp = 0.dp,
 ): GalleryPageContent {
     var showMenu by remember { mutableStateOf(false) }
     var searchMode by rememberSaveable(label?.id) { mutableStateOf(false) }
     var searchQuery by rememberSaveable(label?.id) { mutableStateOf("") }
     var searchFocusRequested by remember(label?.id) { mutableStateOf(false) }
     var mediaType by rememberSaveable(label?.id) { mutableStateOf(MediaTypeFilter.ALL) }
+    val scope = rememberCoroutineScope()
+    val selectMediaType: (MediaTypeFilter) -> Unit = { type ->
+        if (type != mediaType) {
+            mediaType = type
+            onSelectionChange(emptySet())
+            scope.launch { gridState.scrollToItem(0) }
+        }
+    }
     val displayedItems = remember(items, searchQuery, mediaType) {
         filterAlbumGridItems(items.orEmpty(), searchQuery, mediaType)
     }
-    return GalleryPage(topBar = {
+    return GalleryPage(mediaFilter = GalleryMediaFilter(mediaType, selectMediaType), topBar = {
         GalleryHeader(
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             search = rememberAlbumSearch(
@@ -100,7 +112,10 @@ fun LabelPhotosScreen(
                     GalleryOverflowButton(expanded = showMenu, onExpandedChange = { showMenu = it }) {
                         GalleryMenuRow(stringResource(R.string.collection_settings), Icons.Outlined.Edit,
                             onClick = { showMenu = false; onSetCover() })
-                        MediaTypeMenuSection(mediaType) { type -> mediaType = type; showMenu = false }
+                        if (quickSort != null) MediaTypeMenuSection(mediaType) { type ->
+                            showMenu = false
+                            selectMediaType(type)
+                        }
                         GalleryMenuRow("Sort Photos", Icons.Default.Sort, accented = true, onClick = { showMenu = false; onSortPhotos() })
                         GalleryMenuRow("Edit label", Icons.Outlined.Label, accented = true, onClick = { showMenu = false; onEditLabel() })
                         if (selectedIds.isNotEmpty()) GalleryMenuRow(
@@ -117,13 +132,18 @@ fun LabelPhotosScreen(
             })
     }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            PhotosScreen(items = displayedItems, gridContextKey = searchQuery to mediaType, onNavigateToViewer = onNavigateToViewer, selectedIds = selectedIds, selectionMode = selectionMode,
+            PhotosScreen(items = displayedItems, gridContextKey = searchQuery to mediaType,
+                onNavigateToViewer = { onNavigateToViewer(it, mediaType, searchQuery.trim()) },
+                selectedIds = selectedIds, selectionMode = selectionMode,
                 onSelectionChange = onSelectionChange, onToggleSelection = onToggleSelection,
                 columns = columns, onColumnsChange = onColumnsChange, state = gridState,
-                bottomPadding = if (quickSort != null) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp,
+                bottomPadding = if (quickSort != null) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else bottomPadding,
                 emptyMessage = when {
                     items == null -> null
                     searchQuery.isNotBlank() -> "No matching files"
+                    items.isEmpty() -> stringResource(R.string.labels_empty_contents)
+                    mediaType == MediaTypeFilter.IMAGES -> stringResource(R.string.media_type_no_images)
+                    mediaType == MediaTypeFilter.VIDEOS -> stringResource(R.string.media_type_no_videos)
                     else -> stringResource(R.string.labels_empty_contents)
                 }, quickSort = quickSort)
         }

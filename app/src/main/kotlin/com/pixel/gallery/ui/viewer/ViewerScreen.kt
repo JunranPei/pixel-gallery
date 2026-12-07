@@ -1015,6 +1015,7 @@ internal fun ViewerScreen(
     )
     val openingEffect by viewModel.viewerOpeningEffect.collectAsState()
     val openingMedia = photos.getOrNull(initialIndex)
+    val isVideoOpening = openingMedia?.sourceMimeType?.startsWith("video/") == true
     val openingRatio = openingMedia?.let {
         val ratio = if (it.width > 0 && it.height > 0) it.width.toFloat() / it.height else 1f
         if (it.sourceRotationDegrees % 180 != 0) 1f / ratio else ratio
@@ -1031,7 +1032,8 @@ internal fun ViewerScreen(
     val opening = rememberViewerOpeningTransition(initialId, openingMedia?.viewerTransitionKey(),
         openingEffect, isForeground && !inVideoPip, openingRatio,
         allowThumbnail = !hasSavedOpeningTransform && contentRotation.settledDegrees == 0 &&
-            (openingMedia?.width ?: 0) > 0 && (openingMedia?.height ?: 0) > 0)
+            (openingMedia?.width ?: 0) > 0 && (openingMedia?.height ?: 0) > 0,
+        retainVideoPreview = isVideoOpening)
     val viewerGesturesEnabled = isForeground && !inVideoPip && !showInfo && !showMenu &&
         !showDeleteConfirm && !videoOptionsOpen && imageIndexAction == null &&
         !pagerState.isScrollInProgress && !pagerReturningToSettledPage && !opening.isRunning
@@ -1236,7 +1238,7 @@ internal fun ViewerScreen(
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize().viewerRotationArea(rotationGesture)
-                .then(if (opening.isRunning) Modifier.viewerVisualMotion { opening.visual } else Modifier),
+                .then(if (opening.isRunning && !isVideoOpening) Modifier.viewerVisualMotion { opening.visual } else Modifier),
             pageSpacing = 16.dp,
             beyondViewportPageCount = if (com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE) 0 else 1,
             userScrollEnabled = !isPlayingMotion && !pagerReturningToSettledPage && !opening.isRunning,
@@ -1252,10 +1254,6 @@ internal fun ViewerScreen(
             } ?: 0L
             val mediaIndexCapabilityRevision =
                 mediaJpegIndexGeneration * 31L + localIndexCapabilityRevision
-            // Settings must gate video preparation so a cold start cannot autoplay
-            // before the user's preference has arrived. Images can render with their
-            // stable default memory policy while the same settings flow resolves.
-            if (media.sourceMimeType.startsWith("video/") && videoPreferences == null) return@HorizontalPager
             val pageKey = remember(media.contentId, media.dateModifiedMillis) {
                 media.viewerCacheKey()
             }
@@ -1350,7 +1348,8 @@ internal fun ViewerScreen(
                         showUI = showUI, 
                         isActive = pagerState.settledPage == page && !pagerState.isScrollInProgress,
                         isForeground = isForeground,
-                        shouldPrepare = shouldPrepareVideo,
+                        // Show the poster while preferences load, then prepare playback.
+                        shouldPrepare = shouldPrepareVideo && videoPreferences != null,
                         sourceVersion = media.dateModifiedMillis,
                         startOnOpen = autoplayNextId == media.contentId,
                         onSession = {

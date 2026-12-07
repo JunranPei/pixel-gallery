@@ -49,25 +49,18 @@ internal class AlbumRegressionChecks(private val instrumentation: Instrumentatio
             if (find("Background support") != null) click("Cancel")
             await(album)
             val tile = awaitTile()
-            event(MotionEvent.ACTION_DOWN, tile.centerX().toFloat(), tile.centerY().toFloat())
-            SystemClock.sleep(650)
-            event(MotionEvent.ACTION_UP, tile.centerX().toFloat(), tile.centerY().toFloat())
-            await("1 selected")
-            click("Select all"); await("4 selected")
-            click("Deselect all"); await("0 selected")
-            check(find("Clear selection") != null && find("Select all") != null)
-            snapshot("empty-selection-retained")
-            tap(tile.centerX().toFloat(), tile.centerY().toFloat()); await("1 selected")
-            click("Select all"); await("4 selected")
-            click("Deselect all"); await("0 selected")
-            click("Select all"); await("4 selected")
-            click("Deselect all"); await("0 selected")
+            repeat(3) {
+                longPress(tile)
+                await("1 selected")
+                check(find("Select all") == null)
+                clickSelectionMenu("Select all"); await("4 selected")
+                clickSelectionMenu("Deselect all"); await(album)
+                awaitAbsent("Clear selection")
+            }
+            snapshot("deselect-all-returns-to-album")
+            longPress(tile); await("1 selected")
             back(); await(album); check(find("Clear selection") == null)
-            // Explicit close also exits an empty selection and restores the album toolbar.
-            event(MotionEvent.ACTION_DOWN, tile.centerX().toFloat(), tile.centerY().toFloat())
-            SystemClock.sleep(650)
-            event(MotionEvent.ACTION_UP, tile.centerX().toFloat(), tile.centerY().toFloat())
-            await("1 selected"); click("Select all"); click("Deselect all"); await("0 selected")
+            longPress(tile); await("1 selected")
             click("Clear selection"); await(album); check(find("Clear selection") == null)
 
             // A collapsed panel must disappear when the album's toolbar back button is tapped.
@@ -140,13 +133,14 @@ internal class AlbumRegressionChecks(private val instrumentation: Instrumentatio
             event(MotionEvent.ACTION_DOWN, largeTile.centerX().toFloat(), largeTile.centerY().toFloat())
             SystemClock.sleep(650)
             event(MotionEvent.ACTION_UP, largeTile.centerX().toFloat(), largeTile.centerY().toFloat())
-            await("1 selected"); click("Select all"); await("98 selected")
+            await("1 selected"); clickSelectionMenu("Select all"); await("98 selected")
             snapshot("large-album-all-selected")
-            click("Deselect all"); await("0 selected")
-            snapshot("large-album-empty-selection")
-            click("Clear selection"); click("Back")
+            clickSelectionMenu("Deselect all"); await("QA 03 Large")
+            awaitAbsent("Clear selection")
+            snapshot("large-album-deselect-all")
+            click("Back")
             snapshot("expanded-sample-albums")
-            return@runBlocking "${files.size} persistent files scanned across 24 albums. Full album selection -> 0 selected retains toolbar; tap selects instead of opening viewer; repeated select/clear works; Back and Close exit empty selection. Collapsed and expanded Quick Sort close on album exit; Home blank taps leave no panel; reopening offers Quick sort again; normal viewer return remains intact. Mixed large album: all 98 files select and clear with mode retained. Screenshots: $output"
+            return@runBlocking "${files.size} persistent files scanned across 24 albums. Select all and Deselect all are in the overflow menu; deselecting all returns to the album. Back and Close also exit selection. Collapsed and expanded Quick Sort close on album exit; Home blank taps leave no panel; reopening offers Quick sort again; normal viewer return remains intact. Mixed large album: all 98 files can be selected and cleared from the overflow menu. Screenshots: $output"
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -191,6 +185,17 @@ internal class AlbumRegressionChecks(private val instrumentation: Instrumentatio
         error("Unexpected remaining $label")
     }
     private fun click(label: String) { await(label); val r = Rect().also(find(label)!!::getBoundsInScreen); tap(r.centerX().toFloat(), r.centerY().toFloat()) }
+    private fun clickSelectionMenu(label: String) {
+        click("More")
+        click(label)
+    }
+    private fun longPress(tile: Rect) {
+        val x = tile.centerX().toFloat()
+        val y = tile.centerY().toFloat()
+        event(MotionEvent.ACTION_DOWN, x, y)
+        SystemClock.sleep(650)
+        event(MotionEvent.ACTION_UP, x, y)
+    }
     private fun tap(x: Float, y: Float) { event(MotionEvent.ACTION_DOWN, x, y); event(MotionEvent.ACTION_UP, x, y); settle(350) }
     private fun back() { instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK); settle(350) }
     private fun drag(x: Float, y: Float, toX: Float, toY: Float) {

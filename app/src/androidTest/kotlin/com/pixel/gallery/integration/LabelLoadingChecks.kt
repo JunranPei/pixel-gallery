@@ -51,7 +51,7 @@ internal class LabelLoadingChecks(private val instrumentation: Instrumentation) 
                         val page = LabelPhotosScreen(
                             label = label.value, items = items.value,
                             selectedIds = emptySet(), columns = 3, gridState = rememberLazyGridState(),
-                            onBack = {}, onNavigateToViewer = {}, onSelectionChange = {},
+                            onBack = {}, onNavigateToViewer = { _, _, _ -> }, onSelectionChange = {},
                             onToggleSelection = {}, onColumnsChange = {}, quickSort = null,
                             onToggleQuickSort = {},
                         )

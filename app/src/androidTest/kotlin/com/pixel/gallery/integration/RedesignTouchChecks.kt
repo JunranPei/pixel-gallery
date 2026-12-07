@@ -81,7 +81,7 @@ internal class RedesignTouchChecks(private val instrumentation: Instrumentation)
                             9 -> {
                                 val search = com.pixel.gallery.ui.rememberGallerySearch(searchMode.value, { searchMode.value = it }) { androidx.compose.material3.Text("Search fixture") }
                                 SideEffect { searchState = search.state }
-                                GalleryPageContent(GalleryHeader(title = { androidx.compose.material3.Text("Motion fixture") }, search = search), {})
+                                GalleryPageContent(GalleryHeader(title = { androidx.compose.material3.Text("Motion fixture") }, search = search), {}, null)
                             }
                             else -> null
                     }

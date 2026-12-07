@@ -78,7 +78,7 @@ internal class AlbumGroupsChecks(private val instrumentation: Instrumentation) {
             }
             launch()
             await(names[0])
-            longPress(names[0]); await("1 selected"); click("More"); click("Add to group")
+            longPress(names[0]); await("1 selected"); click("Add to group")
             click("Search groups")
             enterQuery(groupName)
             hideKeyboard(activity!!); screenshot("picker-create-from-search")
@@ -135,7 +135,7 @@ internal class AlbumGroupsChecks(private val instrumentation: Instrumentation) {
             check(settings.albumGrouping.first().groups.none { it.id == id })
             await(names[0]); await(names[1]); screenshot("05-dissolved-preserved-albums")
             // Keep the picker open while loading 100 candidates; verify bounded lazy content and exact search.
-            longPress(names[0]); click("More"); click("Add to group"); await("Search groups")
+            longPress(names[0]); click("Add to group"); await("Search groups")
             val beforeScale = settings.albumGrouping.first()
             val hundred = (1..100).map { n -> AlbumGroup("scale:$n", "GroupQA" + n.toString().padStart(3, '0')) }
             settings.updateAlbumGrouping { it.copy(groups = hundred, collapsedIds = hundred.map { g -> g.id }.toSet() + LABELS_ALBUM_GROUP) }
@@ -168,7 +168,7 @@ internal class AlbumGroupsChecks(private val instrumentation: Instrumentation) {
             await("Joined"); dismissPicker(); click("Clear selection")
             settings.updateAlbumGrouping { beforeScale }; settle(500)
             // A new name can create and assign without another destination-selection round trip.
-            longPress(names[0]); click("More"); click("Add to group"); click("Search groups")
+            longPress(names[0]); click("Add to group"); click("Search groups")
             val newName = "NewGroup$token"
             enterQuery(newName)
             hideKeyboard(activity!!); await("Create group “$newName”")
@@ -177,14 +177,14 @@ internal class AlbumGroupsChecks(private val instrumentation: Instrumentation) {
             val created = settings.albumGrouping.first { it.groups.any { g -> g.name == newName && paths[0] in g.paths } }
             await("Joined")
             dismissPicker(); click("Clear selection")
-            longPress(names[0]); click("More"); click("Add to group")
+            longPress(names[0]); click("Add to group")
             await(newName); await("Joined")
             screenshot("picker-current-and-remove")
             click(newName)
             check(settings.albumGrouping.first { state -> state.groups.none { paths[0] in it.paths } }.groups.any { it.name == newName })
             dismissPicker(); click("Clear selection")
             // Dismissing retains both selection and membership.
-            longPress(names[1]); click("More"); click("Add to group")
+            longPress(names[1]); click("Add to group")
             val beforeCancel = settings.albumGrouping.first()
             dismissPicker(); await("1 selected")
             check(settings.albumGrouping.first() == beforeCancel)

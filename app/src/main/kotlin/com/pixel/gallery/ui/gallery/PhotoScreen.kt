@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import com.pixel.gallery.ui.components.GalleryMediaFilter
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.pixel.gallery.ui.home.PhotosScreen
 import com.pixel.gallery.ui.theme.EmphasizedTypography
@@ -63,6 +65,13 @@ internal fun MediaEntry.matchesAlbumSearch(query: String): Boolean {
     if (normalizedQuery.isEmpty()) return true
     return path.contains(normalizedQuery, ignoreCase = true) ||
         uri.contains(normalizedQuery, ignoreCase = true)
+}
+
+@Composable
+internal fun emptyMediaTypeMessage(type: MediaTypeFilter): String? = when (type) {
+    MediaTypeFilter.ALL -> null
+    MediaTypeFilter.IMAGES -> stringResource(R.string.media_type_no_images)
+    MediaTypeFilter.VIDEOS -> stringResource(R.string.media_type_no_videos)
 }
 
 internal fun filterAlbumGridItems(
@@ -106,6 +115,7 @@ fun PhotoScreen(
     onAlbumPhotosChanged: (List<MediaEntry>) -> Unit = {},
     onDeduplicate: (List<MediaEntry>) -> Unit = {},
     gridState: LazyGridState = rememberLazyGridState(),
+    bottomPadding: Dp = 0.dp,
     quickSort: QuickSortUiConfig? = null,
     onToggleQuickSort: () -> Unit = {},
     onSetCover: () -> Unit = {},
@@ -129,6 +139,13 @@ fun PhotoScreen(
     // This visit inherits the parent once; subsequent choices stay local.
     var mediaType by rememberSaveable(albumName) { mutableStateOf(initialMediaType) }
     val scope = rememberCoroutineScope()
+    val selectMediaType: (MediaTypeFilter) -> Unit = { type ->
+        if (type != mediaType) {
+            mediaType = type
+            onSelectionChange(emptySet())
+            scope.launch { gridState.scrollToItem(0) }
+        }
+    }
     
     val albumScope by produceState<MediaBrowseScope?>(null, browsingIndex, albumName, isHiddenAlbum) {
         value = withContext(Dispatchers.Default) {
@@ -173,6 +190,7 @@ fun PhotoScreen(
 
 
         return GalleryPage(
+        mediaFilter = if (coverPicking) null else GalleryMediaFilter(mediaType, selectMediaType),
         topBar = {
 
                 GalleryHeader(
@@ -226,13 +244,9 @@ fun PhotoScreen(
                         ) {
                         GalleryMenuRow(stringResource(R.string.collection_settings), Icons.Outlined.Edit,
                             onClick = { showMenu = false; onSetCover() })
-                            MediaTypeMenuSection(mediaType) { type ->
+                            if (quickSort != null) MediaTypeMenuSection(mediaType) { type ->
                                 showMenu = false
-                                if (type != mediaType) {
-                                    mediaType = type
-                                    onSelectionChange(emptySet())
-                                    scope.launch { gridState.scrollToItem(0) }
-                                }
+                                selectMediaType(type)
                             }
                             if (quickSort == null) GalleryMenuRow(
                                 label = stringResource(R.string.qs_start),
@@ -293,7 +307,7 @@ fun PhotoScreen(
 
             PhotosScreen(
                 quickSort = quickSort,
-                bottomPadding = if (quickSort != null) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp,
+                bottomPadding = if (quickSort != null) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else bottomPadding,
                 items = displayedAlbumItems,
                 gridContextKey = Triple(normalizedSearchQuery, mediaType, photoSortOrder),
 
