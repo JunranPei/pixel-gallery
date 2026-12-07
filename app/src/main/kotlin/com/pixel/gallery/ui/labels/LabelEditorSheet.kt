@@ -27,9 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pixel.gallery.R
 import com.pixel.gallery.data.local.entity.LabelEntry
-import com.pixel.gallery.data.local.entity.MediaLabelEntry
 import com.pixel.gallery.model.LabelSummary
-import com.pixel.gallery.model.commonLabelIds
 import com.pixel.gallery.model.LabelEditRequest
 import com.pixel.gallery.model.isValidLabelName
 import com.pixel.gallery.model.normalizeLabelName
@@ -49,7 +47,7 @@ fun LabelEditorSheet(
     expandRequest: Int = 0,
     labels: List<LabelEntry>,
     labelSummaries: List<LabelSummary> = emptyList(),
-    memberships: List<MediaLabelEntry>,
+    sharedIds: Set<Long>,
     selectedIds: Set<Long>,
     recentLabelIds: List<Long> = emptyList(),
     columns: Int = 4,
@@ -69,7 +67,6 @@ fun LabelEditorSheet(
     val matchingLabels = labels.filter {
         normalizeLabelName(if (it.isSystem) favouriteName else it.name).contains(normalizedQuery)
     }
-    val sharedIds = remember(selectedIds, memberships) { commonLabelIds(selectedIds, memberships) }
     val selectedLabels = labels.filter { it.id in sharedIds }
     var selectedOrder by rememberSaveable(selectedIds) { mutableStateOf(selectedLabels.map { it.id }) }
     LaunchedEffect(selectedLabels.map { it.id }) {

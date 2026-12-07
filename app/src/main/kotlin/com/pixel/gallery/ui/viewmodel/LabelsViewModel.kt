@@ -18,10 +18,13 @@ import com.pixel.gallery.model.isInsideMediaFolder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -47,6 +50,9 @@ class LabelsViewModel @Inject constructor(
 
     fun mediaForLabel(labelId: Long): Flow<List<MediaEntry>> =
         shared.mediaForLabel(labelId)
+
+    internal fun commonLabelsFor(selectedIds: Set<Long>): Flow<Set<Long>> =
+        labelIdsByMedia.map { commonLabelIdsFromIndex(selectedIds, it) }.flowOn(Dispatchers.Default)
 
     private val _isSaving = MutableStateFlow(false)
     val isSaving = _isSaving.asStateFlow()
@@ -109,6 +115,16 @@ class LabelsViewModel @Inject constructor(
             }
         }
     }
+}
+
+internal fun commonLabelIdsFromIndex(selectedIds: Set<Long>, labelIdsByMedia: Map<Long, List<Long>>): Set<Long> {
+    val selected = selectedIds.iterator()
+    if (!selected.hasNext()) return emptySet()
+    val shared = labelIdsByMedia[selected.next()]?.toMutableSet() ?: return emptySet()
+    while (selected.hasNext() && shared.isNotEmpty()) {
+        shared.retainAll(labelIdsByMedia[selected.next()].orEmpty())
+    }
+    return shared
 }
 
 internal fun filterVisibleLabelMedia(

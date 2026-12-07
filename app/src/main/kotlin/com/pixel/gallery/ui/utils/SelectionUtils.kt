@@ -88,8 +88,7 @@ fun Modifier.photoGridDragSelect(
                 if (drag?.items !== currentItems) stopDrag() else autoScrollSpeed = 0f
                 break
             }
-            if (distance != 0f) {
-                gridState.scrollBy(distance)
+            if (distance != 0f && gridState.scrollBy(distance) != 0f) {
                 val position = lastPointerPosition
                 if (position != Offset.Unspecified) updateAt(position)
             }

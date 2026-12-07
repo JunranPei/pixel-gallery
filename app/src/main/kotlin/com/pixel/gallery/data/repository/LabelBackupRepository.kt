@@ -141,6 +141,7 @@ class LabelBackupRepository @Inject constructor(
                     expected.relativePath != actual.relativePath) throw ChangedLabelMediaException()
             }
             val restoredLabelIds = mutableMapOf<String, Long>()
+            var favouritesChanged = false
             val result = database.withTransaction {
                 currentCoroutineContext().ensureActive()
                 val dao = database.labelDao()
@@ -177,9 +178,10 @@ class LabelBackupRepository @Inject constructor(
                 // Room DAO calls can execute synchronously inside a transaction, without a suspension.
                 // Observe cancellation before the transaction can mark those writes successful.
                 currentCoroutineContext().ensureActive()
+                favouritesChanged = links.any { it.labelId == com.pixel.gallery.data.local.entity.FAVOURITES_LABEL_ID }
                 LabelImportResult(ids.size, addedLabels, links.size)
             }
-            if (result.linksAdded > 0) mediaRepository.readRefreshes.publishLabels()
+            if (result.linksAdded > 0) mediaRepository.readRefreshes.publishLabels(favouritesChanged)
             preview.backup.groups?.let { groups ->
                 var illustrations = emptyMap<String, Int>()
                 settings.updateAlbumGrouping { current ->

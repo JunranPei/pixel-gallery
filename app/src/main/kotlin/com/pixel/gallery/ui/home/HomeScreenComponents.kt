@@ -491,11 +491,16 @@ fun PhotoTile(
         }
     }
 
-    // Keep the content and transition at the same composition position when the
-    // first photo enters selection and when the last photo leaves it.
-    val transition = updateTransition(isSelected, label = "SelectionTransition")
-
-    val scale = transition.animateFloat(
+    // Keep one thumbnail composition through selection and use animated values
+    // only from the first selection until the deselection animation settles.
+    val selectionState = remember(media.contentId) { MutableTransitionState(isSelected) }
+    if (selectionState.targetState != isSelected) {
+        SideEffect { selectionState.targetState = isSelected }
+    }
+    val transition = if (isSelected || selectionState.currentState || selectionState.targetState || !selectionState.isIdle) {
+        rememberTransition(selectionState, label = "SelectionTransition")
+    } else null
+    val scale = transition?.animateFloat(
         label = "Scale",
         transitionSpec = {
             if (targetState) {
@@ -507,15 +512,13 @@ fun PhotoTile(
     ) { state ->
         if (state) 0.92f else 1.0f
     }
-
-    val cornerRadius = transition.animateDp(
+    val cornerRadius = transition?.animateDp(
         label = "CornerRadius",
         transitionSpec = { spring(stiffness = Spring.StiffnessLow) }
     ) { state ->
         if (state) 28.dp else ExpressiveShapes.GridCornerRadius
     }
-
-    val overlayAlpha = transition.animateFloat(
+    val overlayAlpha = transition?.animateFloat(
         label = "OverlayAlpha",
         transitionSpec = { tween(200) }
     ) { state ->
@@ -544,9 +547,9 @@ fun PhotoTileContent(
     model: Any?,
     isVideo: Boolean,
     formattedDuration: String?,
-    scale: State<Float>,
-    cornerRadius: State<Dp>,
-    overlayAlpha: State<Float>,
+    scale: State<Float>?,
+    cornerRadius: State<Dp>?,
+    overlayAlpha: State<Float>?,
     isSelected: Boolean,
     isSelectionMode: Boolean,
     transform: (com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable>) -> com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable>,
@@ -559,10 +562,10 @@ fun PhotoTileContent(
         modifier = modifier
             .aspectRatio(1f)
             .graphicsLayer {
-                scaleX = scale.value
-                scaleY = scale.value
+                scaleX = scale?.value ?: 1f
+                scaleY = scaleX
                 clip = true
-                shape = RoundedCornerShape(cornerRadius.value)
+                shape = RoundedCornerShape(cornerRadius?.value ?: ExpressiveShapes.GridCornerRadius)
             }
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .combinedClickable(
@@ -579,11 +582,13 @@ fun PhotoTileContent(
         )
         
         // Selection overlay
-        val overlayColor = MaterialTheme.colorScheme.primary
-        Box(Modifier.matchParentSize().drawBehind {
-            val alpha = overlayAlpha.value
-            if (alpha > 0f) drawRect(overlayColor.copy(alpha = alpha))
-        })
+        if (overlayAlpha != null) {
+            val overlayColor = MaterialTheme.colorScheme.primary
+            Box(Modifier.matchParentSize().drawBehind {
+                val alpha = overlayAlpha.value
+                if (alpha > 0f) drawRect(overlayColor.copy(alpha = alpha))
+            })
+        }
         
         // Selection indicators
         if (isSelectionMode) {

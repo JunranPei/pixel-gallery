@@ -279,7 +279,10 @@ class MediaRepository @Inject constructor(
     }
 
     val favourites: StateFlow<List<MediaEntry>> = combine(
-        readRefreshes.refreshes(mediaDao.observeFavouritesChanges(), includeLabelEdits = true).coalesceMediaInvalidations().map { mediaDao.getFavouritesPaged() },
+        // Ordinary label membership writes share the favourites table. Use the
+        // explicit favourites signal and observe media changes for metadata and moves.
+        readRefreshes.refreshes(mediaDao.observeAllEntriesChanges(), includeFavouriteEdits = true)
+            .coalesceMediaInvalidations().map { mediaDao.getFavouritesPaged() },
         settingsRepository.excludedFolders,
         settingsRepository.hiddenFolders,
     ) { entries, excluded, hidden ->
@@ -308,12 +311,12 @@ class MediaRepository @Inject constructor(
 
     suspend fun addFavourite(id: Long) = withValidLabelMedia(setOf(id)) {
         mediaDao.addFavourite(com.pixel.gallery.data.local.entity.FavouriteEntry(id))
-        readRefreshes.publishLabels()
+        readRefreshes.publishLabels(favouritesChanged = true)
     }
 
     suspend fun removeFavourite(id: Long) = withValidLabelMedia(setOf(id)) {
         mediaDao.removeFavourite(id)
-        readRefreshes.publishLabels()
+        readRefreshes.publishLabels(favouritesChanged = true)
     }
 
     suspend fun renameAlbum(path: String, name: String) {

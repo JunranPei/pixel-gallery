@@ -65,9 +65,6 @@ interface MediaDao {
     }
 
     // --- Favourites ---
-    @Query("SELECT EXISTS(SELECT 1 FROM media_entries) + EXISTS(SELECT 1 FROM media_labels)")
-    fun observeFavouritesChanges(): Flow<Int>
-
     @Query("SELECT * FROM media_entries WHERE isTrashed = 0 AND contentId > :afterContentId AND contentId IN (SELECT contentId FROM media_labels WHERE labelId = 1) ORDER BY contentId LIMIT :limit")
     suspend fun getFavouritesPage(limit: Int, afterContentId: Long): List<MediaEntry>
 
