@@ -65,9 +65,6 @@ interface MediaDao {
     }
 
     // --- Favourites ---
-    @Query("SELECT EXISTS(SELECT 1 FROM media_entries) + EXISTS(SELECT 1 FROM media_labels)")
-    fun observeFavouritesChanges(): Flow<Int>
-
     @Query("SELECT * FROM media_entries WHERE isTrashed = 0 AND contentId > :afterContentId AND contentId IN (SELECT contentId FROM media_labels WHERE labelId = 1) ORDER BY contentId LIMIT :limit")
     suspend fun getFavouritesPage(limit: Int, afterContentId: Long): List<MediaEntry>
 
@@ -113,14 +110,23 @@ interface MediaDao {
             .sortedWith(compareByDescending<MediaEntry> { it.bestTimestamp }.thenByDescending { it.contentId })
 
     // --- Vault ---
+    @Query("SELECT EXISTS(SELECT 1 FROM vault)")
+    fun observeVaultChanges(): Flow<Int>
+
     @Query("SELECT * FROM vault")
-    fun getVaultEntries(): Flow<List<VaultEntry>>
+    suspend fun getVaultEntries(): List<VaultEntry>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertVaultEntry(entry: VaultEntry)
 
     @Query("DELETE FROM vault WHERE id = :id")
     suspend fun deleteVaultEntry(id: Long)
+
+    @Transaction
+    suspend fun commitVaultRestore(id: Long, targetId: Long) {
+        remapMediaLabels(id, targetId)
+        deleteVaultEntry(id)
+    }
 
     @Query("SELECT * FROM vault WHERE id = :id")
     suspend fun getVaultEntry(id: Long): VaultEntry?

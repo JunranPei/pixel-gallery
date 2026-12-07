@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -159,6 +160,13 @@ fun PhotosScreen(
     }
     val displayedPresentation = presentation
     val displayedItems = displayedPresentation?.items ?: items
+    val gridItemKey: (Int) -> Any = { index ->
+        when (val item = displayedItems[index]) {
+            is GridItem.Header -> "header_${item.title}_${item.timestamp}"
+            is GridItem.Photo -> displayedPresentation?.let { it.keys?.get(index) ?: "photo_${item.entry.path}" }
+                ?: item.entry.contentId
+        }
+    }
     val unavailableIds = displayedPresentation?.unavailableIds.orEmpty()
     var gridOriginInWindow by remember { mutableStateOf(Offset.Zero) }
     var dockHeightPx by remember { mutableIntStateOf(0) }
@@ -260,9 +268,9 @@ fun PhotosScreen(
                             gridState = state,
                             items = displayedItems,
                             selectedIds = selectedIds,
-                            onSelectionChange = { onSelectionChange(it - reservedIds) },
-                            isPhoto = { index -> displayedItems[index] is GridItem.Photo },
-                            getPhotoId = { index -> (displayedItems[index] as GridItem.Photo).entry.contentId },
+                            onSelectionChange = { onSelectionChange(it.removeAll(reservedIds)) },
+                            photoId = { (it as? GridItem.Photo)?.entry?.contentId },
+                            itemKey = gridItemKey,
                             leftContentPaddingPx = gridSidePaddingPx,
                         )
                     } else {
@@ -301,13 +309,7 @@ fun PhotosScreen(
         ) {
             items(
                 count = displayedItems.size,
-                key = { index ->
-                    when (val item = displayedItems[index]) {
-                        is GridItem.Header -> "header_${item.title}_${item.timestamp}"
-                        is GridItem.Photo -> displayedPresentation?.let { it.keys?.get(index) ?: "photo_${item.entry.path}" }
-                            ?: item.entry.contentId
-                    }
-                },
+                key = gridItemKey,
                 contentType = { index -> if (displayedItems[index] is GridItem.Header) "header" else "photo" },
                 span = { index ->
                     when (displayedItems[index]) {
@@ -489,66 +491,54 @@ fun PhotoTile(
         }
     }
 
-    if (isSelectionMode || isSelected) {
-        val transition = updateTransition(isSelected, label = "SelectionTransition")
-        
-        val scale by transition.animateFloat(
-            label = "Scale",
-            transitionSpec = { 
-                if (targetState) {
-                    spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow) 
-                } else {
-                    spring(stiffness = Spring.StiffnessLow)
-                }
-            }
-        ) { state ->
-            if (state) 0.92f else 1.0f
-        }
-        
-        val cornerRadius by transition.animateDp(
-            label = "CornerRadius",
-            transitionSpec = { spring(stiffness = Spring.StiffnessLow) }
-        ) { state ->
-            if (state) 28.dp else ExpressiveShapes.GridCornerRadius
-        }
-        
-        val overlayAlpha by transition.animateFloat(
-            label = "OverlayAlpha",
-            transitionSpec = { tween(200) }
-        ) { state ->
-            if (state) 0.3f else 0.0f
-        }
-
-        PhotoTileContent(
-            modifier = thumbnailAnchor,
-            model = model,
-            isVideo = isVideo,
-            formattedDuration = formattedDuration,
-            scale = scale,
-            cornerRadius = cornerRadius,
-            overlayAlpha = overlayAlpha,
-            isSelected = isSelected,
-            isSelectionMode = isSelectionMode,
-            transform = transform,
-            onClick = open,
-            onLongClick = onLongClick
-        )
-    } else {
-        PhotoTileContent(
-            modifier = thumbnailAnchor,
-            model = model,
-            isVideo = isVideo,
-            formattedDuration = formattedDuration,
-            scale = 1.0f,
-            cornerRadius = ExpressiveShapes.GridCornerRadius,
-            overlayAlpha = 0.0f,
-            isSelected = false,
-            isSelectionMode = false,
-            transform = transform,
-            onClick = open,
-            onLongClick = onLongClick
-        )
+    // Keep one thumbnail composition through selection and use animated values
+    // only from the first selection until the deselection animation settles.
+    val selectionState = remember(media.contentId) { MutableTransitionState(isSelected) }
+    if (selectionState.targetState != isSelected) {
+        SideEffect { selectionState.targetState = isSelected }
     }
+    val transition = if (isSelected || selectionState.currentState || selectionState.targetState || !selectionState.isIdle) {
+        rememberTransition(selectionState, label = "SelectionTransition")
+    } else null
+    val scale = transition?.animateFloat(
+        label = "Scale",
+        transitionSpec = {
+            if (targetState) {
+                spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow)
+            } else {
+                spring(stiffness = Spring.StiffnessLow)
+            }
+        }
+    ) { state ->
+        if (state) 0.92f else 1.0f
+    }
+    val cornerRadius = transition?.animateDp(
+        label = "CornerRadius",
+        transitionSpec = { spring(stiffness = Spring.StiffnessLow) }
+    ) { state ->
+        if (state) 28.dp else ExpressiveShapes.GridCornerRadius
+    }
+    val overlayAlpha = transition?.animateFloat(
+        label = "OverlayAlpha",
+        transitionSpec = { tween(200) }
+    ) { state ->
+        if (state) 0.3f else 0.0f
+    }
+
+    PhotoTileContent(
+        modifier = thumbnailAnchor,
+        model = model,
+        isVideo = isVideo,
+        formattedDuration = formattedDuration,
+        scale = scale,
+        cornerRadius = cornerRadius,
+        overlayAlpha = overlayAlpha,
+        isSelected = isSelected,
+        isSelectionMode = isSelectionMode,
+        transform = transform,
+        onClick = open,
+        onLongClick = onLongClick
+    )
 }
 
 @OptIn(ExperimentalGlideComposeApi::class)
@@ -557,9 +547,9 @@ fun PhotoTileContent(
     model: Any?,
     isVideo: Boolean,
     formattedDuration: String?,
-    scale: Float,
-    cornerRadius: Dp,
-    overlayAlpha: Float,
+    scale: State<Float>?,
+    cornerRadius: State<Dp>?,
+    overlayAlpha: State<Float>?,
     isSelected: Boolean,
     isSelectionMode: Boolean,
     transform: (com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable>) -> com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable>,
@@ -572,10 +562,10 @@ fun PhotoTileContent(
         modifier = modifier
             .aspectRatio(1f)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = scale?.value ?: 1f
+                scaleY = scaleX
                 clip = true
-                shape = RoundedCornerShape(cornerRadius)
+                shape = RoundedCornerShape(cornerRadius?.value ?: ExpressiveShapes.GridCornerRadius)
             }
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .combinedClickable(
@@ -592,12 +582,12 @@ fun PhotoTileContent(
         )
         
         // Selection overlay
-        if (overlayAlpha > 0f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = overlayAlpha))
-            )
+        if (overlayAlpha != null) {
+            val overlayColor = MaterialTheme.colorScheme.primary
+            Box(Modifier.matchParentSize().drawBehind {
+                val alpha = overlayAlpha.value
+                if (alpha > 0f) drawRect(overlayColor.copy(alpha = alpha))
+            })
         }
         
         // Selection indicators

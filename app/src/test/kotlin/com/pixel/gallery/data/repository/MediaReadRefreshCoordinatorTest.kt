@@ -8,6 +8,41 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MediaReadRefreshCoordinatorTest {
+    @Test fun `label edits only refresh the affected collections`() = runBlocking {
+        val gate = MediaReadRefreshCoordinator()
+        val mediaChanges = MutableSharedFlow<Int>(replay = 1).apply { emit(0) }
+        val labelChanges = MutableSharedFlow<Int>(replay = 1).apply { emit(0) }
+        val counts = IntArray(4)
+        val jobs = (0..3).map { index -> launch {
+            gate.refreshes(if (index == 2) labelChanges else mediaChanges,
+                includeLabelEdits = index == 2, includeFavouriteEdits = index == 3)
+                .collect { counts[index]++ }
+        } }
+        suspend fun drain() { repeat(40) { yield() } }
+        try {
+            drain()
+            assertArrayEquals(intArrayOf(1, 1, 1, 1), counts)
+            labelChanges.emit(1)
+            gate.publishLabels()
+            drain()
+            assertArrayEquals(intArrayOf(1, 1, 2, 1), counts)
+            val batch = gate.hold()
+            try {
+                drain()
+                val before = counts.copyOf()
+                labelChanges.emit(2)
+                gate.publishLabels()
+                drain()
+                assertArrayEquals(intArrayOf(before[0], before[1], before[2] + 1, before[3]), counts)
+                labelChanges.emit(3)
+                gate.publishLabels(favouritesChanged = true)
+                drain()
+                assertArrayEquals(intArrayOf(before[0], before[1], before[2] + 2, before[3] + 1), counts)
+                assertTrue(gate.isHeld)
+            } finally { batch.close() }
+        } finally { jobs.forEach { it.cancelAndJoin() } }
+    }
+
     @Test fun `a thousand commits do not read the library during a batch and boundary reads latest`() = runBlocking {
         val gate = MediaReadRefreshCoordinator()
         val changes = MutableSharedFlow<Int>(replay = 1).apply { emit(0) }
