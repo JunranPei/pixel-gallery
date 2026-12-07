@@ -13,188 +13,186 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.collections.immutable.PersistentSet
+import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/**
- * A highly robust and fluid modifier that enables "glide to select" functionality.
- * Inspired by the Google Photos selection experience.
- */
+/** Long-press drag selection for a non-reversed photo grid. */
 @Composable
 fun Modifier.photoGridDragSelect(
     gridState: LazyGridState,
     items: List<Any>,
     selectedIds: Set<Long>,
-    onSelectionChange: (Set<Long>) -> Unit,
-    isPhoto: (Int) -> Boolean,
-    getPhotoId: (Int) -> Long,
+    onSelectionChange: (PersistentSet<Long>) -> Unit,
+    photoId: (Any) -> Long?,
+    itemKey: (Int) -> Any,
     leftContentPaddingPx: Float = 0f,
 ): Modifier {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val viewConfiguration = LocalViewConfiguration.current
-    
-    // Use updated states to avoid restarting pointerInput when selection changes
-    val currentSelectedIds by rememberUpdatedState(selectedIds)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentItems by rememberUpdatedState(items)
+    val currentSelection by rememberUpdatedState(selectedIds)
     val currentSelectionChange by rememberUpdatedState(onSelectionChange)
-    val currentIsPhoto by rememberUpdatedState(isPhoto)
-    val currentGetPhotoId by rememberUpdatedState(getPhotoId)
+    val currentPhotoId by rememberUpdatedState(photoId)
+    val currentItemKey by rememberUpdatedState(itemKey)
     val currentLeftPadding by rememberUpdatedState(leftContentPaddingPx)
-
-    // State to track the active drag session - persistent across recompositions
-    var dragInitialIndex by remember { mutableIntStateOf(-1) }
-    var dragCurrentIndex by remember { mutableIntStateOf(-1) }
-    var dragStartedWithSelection by remember { mutableStateOf(false) }
-    var initialSelectedIdsState by remember { mutableStateOf(setOf<Long>()) }
-    
-    // Auto-scroll state
+    var drag by remember { mutableStateOf<PhotoDragRangeSelection?>(null) }
     var autoScrollSpeed by remember { mutableFloatStateOf(0f) }
     var lastPointerPosition by remember { mutableStateOf(Offset.Unspecified) }
+    val autoScrolling by remember { derivedStateOf { autoScrollSpeed != 0f } }
 
-    // Continuous auto-scroll and selection update loop
-    LaunchedEffect(autoScrollSpeed) {
-        if (autoScrollSpeed != 0f) {
-            while (isActive) {
-                gridState.scrollBy(autoScrollSpeed)
-                
-                // Update selection while scrolling, even if finger is stationary
-                if (lastPointerPosition != Offset.Unspecified && dragInitialIndex != -1) {
-                    val index = gridState.photoGridItemIndexAt(lastPointerPosition, currentLeftPadding)
-                    if (index != null && index != dragCurrentIndex) {
-                        dragCurrentIndex = index
-                        performUpdateSelection(
-                            initialSelectedIds = initialSelectedIdsState,
-                            dragInitialIndex = dragInitialIndex,
-                            dragCurrentIndex = dragCurrentIndex,
-                            dragStartedWithSelection = dragStartedWithSelection,
-                            items = currentItems,
-                            isPhoto = currentIsPhoto,
-                            getPhotoId = currentGetPhotoId,
-                            onSelectionChange = currentSelectionChange
-                        )
-                    }
-                }
-                delay(10)
+    fun stopDrag() {
+        drag = null
+        autoScrollSpeed = 0f
+        lastPointerPosition = Offset.Unspecified
+    }
+
+    fun updateAt(position: Offset) {
+        val active = drag ?: return
+        if (active.items !== currentItems) {
+            stopDrag()
+            return
+        }
+        val item = gridState.photoGridItemAt(position, currentLeftPadding) ?: return
+        val id = active.items.getOrNull(item.index)?.let(currentPhotoId)
+        if (id != null && item.key == currentItemKey(item.index)) {
+            active.update(item.index)?.let(currentSelectionChange)
+        }
+    }
+
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) stopDrag()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(gridState, autoScrolling) {
+        if (!autoScrolling) return@LaunchedEffect
+        var previousFrame = withFrameNanos { it }
+        while (isActive && autoScrollSpeed != 0f) {
+            val frame = withFrameNanos { it }
+            val speed = autoScrollSpeed
+            val distance = photoDragScrollDistance(speed, frame - previousFrame)
+            previousFrame = frame
+            if (drag?.items !== currentItems || (speed < 0 && !gridState.canScrollBackward) ||
+                (speed > 0 && !gridState.canScrollForward)) {
+                if (drag?.items !== currentItems) stopDrag() else autoScrollSpeed = 0f
+                break
+            }
+            if (distance != 0f && gridState.scrollBy(distance) != 0f) {
+                val position = lastPointerPosition
+                if (position != Offset.Unspecified) updateAt(position)
             }
         }
     }
 
-    // pointerInput(Unit) ensures this coroutine is NOT restarted when selectedIds change,
-    // which is the key to fluid continuous dragging.
-    return this.pointerInput(Unit) {
-        while (true) {
-            awaitPointerEventScope {
-                val down = awaitFirstDown(pass = PointerEventPass.Initial)
-                var dragStarted = false
-                
-                val longPressTimeout = viewConfiguration.longPressTimeoutMillis
-                val touchSlop = viewConfiguration.touchSlop
-                
-                val longPressJob = scope.launch {
-                    delay(longPressTimeout)
-                    val index = gridState.photoGridItemIndexAt(down.position, currentLeftPadding)
-                    if (index != null && currentIsPhoto(index)) {
-                        val id = currentGetPhotoId(index)
-                        
-                        dragStarted = true
-                        dragInitialIndex = index
-                        dragCurrentIndex = index
-                        initialSelectedIdsState = currentSelectedIds
-                        dragStartedWithSelection = !currentSelectedIds.contains(id)
-                        
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        
-                        performUpdateSelection(
-                            initialSelectedIds = initialSelectedIdsState,
-                            dragInitialIndex = dragInitialIndex,
-                            dragCurrentIndex = dragCurrentIndex,
-                            dragStartedWithSelection = dragStartedWithSelection,
-                            items = currentItems,
-                            isPhoto = currentIsPhoto,
-                            getPhotoId = currentGetPhotoId,
-                            onSelectionChange = currentSelectionChange
-                        )
+    return pointerInput(gridState, lifecycle, viewConfiguration) {
+        awaitEachGesture {
+            val down = awaitFirstDown(pass = PointerEventPass.Initial)
+            val startItems = currentItems
+            var dragStarted = false
+            val longPress = scope.launch {
+                delay(viewConfiguration.longPressTimeoutMillis)
+                if (startItems !== currentItems || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
+                val item = gridState.photoGridItemAt(down.position, currentLeftPadding) ?: return@launch
+                val id = startItems.getOrNull(item.index)?.let(currentPhotoId) ?: return@launch
+                if (item.key != currentItemKey(item.index)) return@launch
+                val session = PhotoDragRangeSelection(startItems, item.index, currentSelection, id, currentPhotoId)
+                dragStarted = true
+                drag = session
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                session.update(item.index)?.let(currentSelectionChange)
+            }
+            try {
+                do {
+                    val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (event.changes.any { it.pressed && it.id != down.id }) {
+                        longPress.cancel()
+                        stopDrag()
+                        break
                     }
-                }
-
-                try {
-                    do {
-                        val event = awaitPointerEvent(pass = PointerEventPass.Initial)
-                        val change = event.changes.first()
+                    if (dragStarted) {
+                        change.consume()
+                        if (drag == null) break
+                        updateAt(change.position)
+                        if (!change.pressed || drag == null) break
                         lastPointerPosition = change.position
-                        
-                        if (dragStarted) {
-                            change.consume()
-                            
-                            val index = gridState.photoGridItemIndexAt(change.position, currentLeftPadding)
-                            
-                            // Auto-scroll logic
-                            val viewHeight = size.height
-                            val threshold = 100f
-                            autoScrollSpeed = when {
-                                change.position.y < threshold -> - (threshold - change.position.y) / 2f
-                                change.position.y > viewHeight - threshold -> (change.position.y - (viewHeight - threshold)) / 2f
-                                else -> 0f
-                            }
-
-                            if (index != null && index != dragCurrentIndex) {
-                                dragCurrentIndex = index
-                                performUpdateSelection(
-                                    initialSelectedIds = initialSelectedIdsState,
-                                    dragInitialIndex = dragInitialIndex,
-                                    dragCurrentIndex = dragCurrentIndex,
-                                    dragStartedWithSelection = dragStartedWithSelection,
-                                    items = currentItems,
-                                    isPhoto = currentIsPhoto,
-                                    getPhotoId = currentGetPhotoId,
-                                    onSelectionChange = currentSelectionChange
-                                )
-                            }
-                        } else {
-                            val diff = change.position - down.position
-                            if (kotlin.math.hypot(diff.x, diff.y) > touchSlop) {
-                                longPressJob.cancel()
-                            }
+                        val threshold = 100f
+                        autoScrollSpeed = when {
+                            change.position.y < threshold && gridState.canScrollBackward ->
+                                (change.position.y - threshold) * 30f
+                            change.position.y > size.height - threshold && gridState.canScrollForward ->
+                                (change.position.y - (size.height - threshold)) * 30f
+                            else -> 0f
                         }
-                    } while (change.pressed)
-                } finally {
-                    longPressJob.cancel()
-                    dragInitialIndex = -1
-                    dragCurrentIndex = -1
-                    autoScrollSpeed = 0f
-                    lastPointerPosition = Offset.Unspecified
-                    dragStarted = false
-                }
+                    } else {
+                        val displacement = change.position - down.position
+                        if (displacement.getDistance() > viewConfiguration.touchSlop) longPress.cancel()
+                    }
+                } while (change.pressed)
+            } finally {
+                longPress.cancel()
+                stopDrag()
             }
         }
     }
 }
 
-private fun performUpdateSelection(
-    initialSelectedIds: Set<Long>,
-    dragInitialIndex: Int,
-    dragCurrentIndex: Int,
-    dragStartedWithSelection: Boolean,
-    items: List<Any>,
-    isPhoto: (Int) -> Boolean,
-    getPhotoId: (Int) -> Long,
-    onSelectionChange: (Set<Long>) -> Unit
+internal fun photoDragScrollDistance(pixelsPerSecond: Float, elapsedNanos: Long): Float =
+    pixelsPerSecond * (elapsedNanos.coerceIn(0L, 32_000_000L) / 1_000_000_000f)
+
+internal class PhotoDragRangeSelection(
+    val items: List<Any>,
+    private val anchor: Int,
+    initialSelection: Set<Long>,
+    anchorId: Long,
+    private val photoId: (Any) -> Long?,
 ) {
-    if (dragInitialIndex == -1 || dragCurrentIndex == -1) return
-    
-    val start = minOf(dragInitialIndex, dragCurrentIndex)
-    val end = maxOf(dragInitialIndex, dragCurrentIndex)
-    
-    val rangeIds = (start..end).filter { isPhoto(it) }.map { getPhotoId(it) }.toSet()
-    
-    val newSelection = if (dragStartedWithSelection) {
-        initialSelectedIds + rangeIds
-    } else {
-        initialSelectedIds - rangeIds
+    private val initialSelection = initialSelection.toPersistentSet()
+    private val selecting = anchorId !in initialSelection
+    private var selection = this.initialSelection
+    private var previousRange = IntRange.EMPTY
+
+    fun update(index: Int): PersistentSet<Long>? {
+        if (anchor !in items.indices || index !in items.indices) return null
+        val range = minOf(anchor, index)..maxOf(anchor, index)
+        if (range == previousRange) return null
+        val next = selection.builder()
+        var changed = false
+
+        fun apply(start: Int, end: Int, entering: Boolean) {
+            for (position in start..end) {
+                val id = photoId(items[position]) ?: continue
+                val selected = if (entering) selecting else id in initialSelection
+                val updated = if (selected) next.add(id) else next.remove(id)
+                changed = changed || updated
+            }
+        }
+
+        if (previousRange.isEmpty()) {
+            apply(range.first, range.last, entering = true)
+        } else {
+            // Both ranges contain the anchor. Only their ends can change.
+            apply(previousRange.first, range.first - 1, entering = false)
+            apply(range.last + 1, previousRange.last, entering = false)
+            apply(range.first, previousRange.first - 1, entering = true)
+            apply(previousRange.last + 1, range.last, entering = true)
+        }
+        previousRange = range
+        if (!changed) return null
+        selection = next.build()
+        return selection
     }
-    onSelectionChange(newSelection)
 }
 
 /**

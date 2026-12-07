@@ -28,6 +28,20 @@ class SharedLabelCollectionsTest {
     private fun photo(id: Long) = MediaEntry(id, "content://media/$id", "/A/$id.jpg",
         "image/jpeg", 100, 100, 0, 100, 1, 1, bestTimestamp = id)
 
+    @Test fun commonLabelsInspectOnlyTheSelectedPhotos() {
+        val labelLists = mapOf(2L to listOf(4L, 5L), 7L to listOf(5L, 6L))
+        val queried = mutableListOf<Long>()
+        val index = object : Map<Long, List<Long>> by labelLists {
+            override fun get(key: Long): List<Long>? {
+                queried += key
+                return labelLists[key]
+            }
+        }
+        assertEquals(setOf(5L), commonLabelIdsFromIndex(linkedSetOf(2L, 7L), index))
+        assertEquals(listOf(2L, 7L), queried)
+        assertEquals(emptySet<Long>(), commonLabelIdsFromIndex(setOf(2L, 9L), index))
+    }
+
     @Test fun delayedInputsDoNotPublishAnEmptyLoadedLabelCollection() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val mediaReady = kotlinx.coroutines.CompletableDeferred<Unit>()

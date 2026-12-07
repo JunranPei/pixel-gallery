@@ -2165,6 +2165,8 @@ private fun MainScaffoldContent(
         else -> GalleryDockContent.Navigation
     }
     val showRootNavigation = showGalleryDock && dockContent == GalleryDockContent.Navigation
+    val dockFollowsScroll = showGalleryDock && (dockContent is GalleryDockContent.Filter ||
+        (showRootNavigation && rootNavigationTab.side == 0))
     val selectionHeader = selectionBar?.header(showActions = !showGalleryDock)
     val sheetOwnsDock by remember {
         derivedStateOf {
@@ -2181,6 +2183,7 @@ private fun MainScaffoldContent(
         }
     }
     val density = LocalDensity.current
+    LaunchedEffect(baseScreen) { scrollBehavior.state.offset = 0f }
     val routeHeaderScrollBehavior = topBarScrollBehavior
     // The shared header follows the visible page, never the previous route's offset.
     val activeHeaderGrid = when (val route = baseScreen) {
@@ -2269,7 +2272,7 @@ private fun MainScaffoldContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = baseRouteTopInset)
-                    .then(if (showRootNavigation && rootNavigationTab.side == 0) Modifier.nestedScroll(scrollBehavior) else Modifier)
+                    .then(if (dockFollowsScroll) Modifier.nestedScroll(scrollBehavior) else Modifier)
                     .then(if (detailToolbarLocked) Modifier else Modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection))
                     .drawWithContent {
                         // Hide the route decorations together with its content.
@@ -2509,9 +2512,12 @@ private fun MainScaffoldContent(
         waitForSheetPlacement = labelEditorFromGrid,
     ) { (labelBatchIds, fromGrid) ->
         CompositionLocalProvider(LocalDockSheetProgress provides labelDockProgress.takeIf { fromGrid }) {
+            val commonLabels by remember(labelsViewModel, labelBatchIds) {
+                labelsViewModel.commonLabelsFor(labelBatchIds)
+            }.collectAsState(initial = null)
             LabelEditorSheet(
                 expandRequest = sheetExpandRequest,
-                labels = editorLabelEntries, labelSummaries = labelSummaries, memberships = labelMemberships, selectedIds = labelBatchIds, recentLabelIds = recentLabelIds,
+                labels = editorLabelEntries, labelSummaries = labelSummaries, sharedIds = commonLabels.orEmpty(), selectedIds = labelBatchIds, recentLabelIds = recentLabelIds,
                 showSelectionCount = fromGrid,
                 columns = labelSheetColumns,
                 onColumnsChange = photosViewModel::setLabelSheetColumns,
@@ -2526,7 +2532,7 @@ private fun MainScaffoldContent(
                     labelsViewModel.applyEdits(labelBatchIds.toSet(), edits, onSaved)
                 },
                 onReorderLabels = labelsViewModel::reorderLabels,
-                isSaving = labelsSaving, errorMessage = labelsError,
+                isSaving = labelsSaving || commonLabels == null, errorMessage = labelsError,
             )
         }
     }

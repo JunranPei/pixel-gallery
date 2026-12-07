@@ -3,6 +3,7 @@ package com.pixel.gallery.data.repository
 import androidx.room.withTransaction
 import com.pixel.gallery.data.local.GalleryDatabase
 import com.pixel.gallery.data.local.dao.LabelDao
+import com.pixel.gallery.data.local.entity.FAVOURITES_LABEL_ID
 import com.pixel.gallery.data.local.entity.LabelEntry
 import com.pixel.gallery.data.local.entity.MediaLabelEntry
 import com.pixel.gallery.model.LabelEditRequest
@@ -24,7 +25,8 @@ class LabelRepository @Inject constructor(
     private val readRefreshes: MediaReadRefreshCoordinator = MediaReadRefreshCoordinator(),
 ) {
     val labels = dao.observeLabels()
-    val memberships = readRefreshes.refreshes(dao.observeMembershipChanges()).map { dao.getMemberships() }
+    val memberships = readRefreshes.refreshes(dao.observeMembershipChanges(), includeLabelEdits = true)
+        .coalesceMediaInvalidations().map { dao.getMemberships() }
 
     suspend fun createLabel(name: String): Long = database.withTransaction {
         insertLabel(name, dao.getLabels())
@@ -70,7 +72,9 @@ class LabelRepository @Inject constructor(
             }
         }
         touched
-    }.also { readRefreshes.publish() }
+    }.also { touched ->
+        if (touched.isNotEmpty()) readRefreshes.publishLabels(favouritesChanged = FAVOURITES_LABEL_ID in touched)
+    }
 
     private suspend fun insertLabel(name: String, current: List<LabelEntry>): Long {
         validateName(name, current)

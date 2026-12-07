@@ -1,6 +1,7 @@
 package com.pixel.gallery.ui.utils
 
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -24,7 +25,12 @@ internal fun gridPointerInContentCoordinates(
 internal fun LazyGridState.photoGridItemIndexAt(
     pointerInViewport: Offset,
     leftContentPaddingPx: Float,
-): Int? {
+): Int? = photoGridItemAt(pointerInViewport, leftContentPaddingPx)?.index
+
+internal fun LazyGridState.photoGridItemAt(
+    pointerInViewport: Offset,
+    leftContentPaddingPx: Float,
+): LazyGridItemInfo? {
     val info = layoutInfo
     // PhotosScreen uses a non-reversed vertical grid. Refuse an unsupported
     // coordinate system instead of accidentally acting on a different file.
@@ -37,5 +43,5 @@ internal fun LazyGridState.photoGridItemIndexAt(
             right = (item.offset.x + item.size.width).toFloat(),
             bottom = (item.offset.y + item.size.height).toFloat(),
         ).contains(point)
-    }?.index
+    }
 }
