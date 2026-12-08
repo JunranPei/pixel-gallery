@@ -135,11 +135,12 @@ private val tileCacheWriteExecutor = prioritizedTileExecutor(CACHE_WRITE_TASK_PR
 
 internal class ViewerTransformStateStore(
     private val readSaved: ((String) -> SubsamplingScaleImageView.ViewState?)? = null,
-    private val writeSaved: ((String, SubsamplingScaleImageView.ViewState) -> Unit)? = null,
+    private val writeSaved: ((String, SubsamplingScaleImageView.ViewState, Long?) -> Unit)? = null,
 ) {
     private data class StoredState(
         val state: SubsamplingScaleImageView.ViewState,
         val revision: Int,
+        val changedAtMillis: Long? = null,
     )
 
     private val states = LinkedHashMap<String, StoredState>(16, 0.75f, true)
@@ -182,13 +183,15 @@ internal class ViewerTransformStateStore(
         if (ViewerMemoryDiagnostics.isEnabled) ViewerMemoryDiagnostics.event(
             "TRANSFORM_STORE_CHECKPOINT", "store=${System.identityHashCode(this)} count=${states.size}",
         )
-        states.forEach { (key, stored) ->
+        states.replaceAll { key, stored ->
+            if (stored.changedAtMillis == null) return@replaceAll stored
             if (ViewerMemoryDiagnostics.isEnabled) ViewerMemoryDiagnostics.event(
                 "TRANSFORM_STORE_PERSIST",
                 "store=${System.identityHashCode(this)} scale=${stored.state.scale} base=${stored.state.baseFitScale}",
                 imageKey = key,
             )
-            writeSaved?.invoke(key, stored.state)
+            writeSaved?.invoke(key, stored.state, stored.changedAtMillis)
+            stored.copy(changedAtMillis = null)
         }
     }
 
@@ -203,8 +206,16 @@ internal class ViewerTransformStateStore(
     ) {
         if (!state.scale.isFinite() || state.scale <= 0f ||
             !state.baseFitScale.isFinite() || state.baseFitScale <= 0f) return
-        val revision = (states[key]?.revision ?: 0) + 1
-        states[key] = StoredState(state, revision)
+        val previous = states[key]
+        if (previous == null && !hasMeaningfulViewerTransform(state)) return
+        val revision = (previous?.revision ?: 0) + 1
+        val userChange = reason == "preview-gesture" || reason == "touch-cancel" ||
+            reason == "touch-up-immediate" || reason == "touch-settled-preview" || reason == "touch-settled" ||
+            reason == "rotation"
+        val changedAtMillis = if (userChange && state != previous?.state) {
+            com.pixel.gallery.data.repository.nextViewerMemoryTime()
+        } else previous?.changedAtMillis
+        states[key] = StoredState(state, revision, changedAtMillis)
         while (states.size > MAX_SAVED_TRANSFORMS) {
             states.entries.iterator().run {
                 if (hasNext()) {
@@ -225,7 +236,10 @@ internal class ViewerTransformStateStore(
             "store=${System.identityHashCode(this)} revision=$revision reason=$reason scale=${state.scale} " +
                 "base=${state.baseFitScale} sourceSize=${state.sourceWidth}x${state.sourceHeight}", imageKey = key,
         )
-        if (reason == "page-inactive" || reason == "composition-dispose") writeSaved?.invoke(key, state)
+        if (reason == "page-inactive" || reason == "composition-dispose") {
+            writeSaved?.invoke(key, state, changedAtMillis)
+            states[key] = StoredState(state, revision)
+        }
     }
 
     @Synchronized
@@ -1375,7 +1389,7 @@ internal fun SimpleSubsamplingImageView(
                     }
                 }
             },
-            onTransformChanged = { scale, offsetX, offsetY ->
+            onTransformChanged = { scale, offsetX, offsetY, fromUser ->
                 if (previewOwnsTransform) {
                     previewUserScale = scale
                     previewOffsetX = offsetX
@@ -1393,7 +1407,7 @@ internal fun SimpleSubsamplingImageView(
                         sourceHeight = sourceHeight,
                         orientationDegrees = normalizedOrientation,
                     )?.let {
-                        transformStateStore.save(transformStateKey, it, "preview-gesture")
+                        transformStateStore.save(transformStateKey, it, if (fromUser) "preview-gesture" else "preview-sync")
                     }
                 }
             },

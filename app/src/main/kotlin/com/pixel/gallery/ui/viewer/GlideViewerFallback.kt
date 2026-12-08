@@ -130,13 +130,13 @@ internal fun GlideViewerFallback(
                     view.translationY = y
                 }
             },
-            onTransformChanged = { scale, x, y ->
+            onTransformChanged = { scale, x, y, fromUser ->
                 val actualScale = scale * fitScale
                 val state = com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView.ViewState(
                     actualScale, fitScale, android.graphics.PointF(imageWidth / 2f - x / actualScale, imageHeight / 2f - y / actualScale),
                     imageWidth.toInt(), imageHeight.toInt(), 0.0)
                 lastTransform = state
-                transformStateStore?.save(memoryKey, state, "preview-gesture")
+                transformStateStore?.save(memoryKey, state, if (fromUser) "preview-gesture" else "preview-sync")
             },
         ) {
             AndroidView(

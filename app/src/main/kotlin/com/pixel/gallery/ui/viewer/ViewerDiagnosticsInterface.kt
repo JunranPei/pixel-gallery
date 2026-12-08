@@ -10,6 +10,7 @@ import android.os.Process
 import android.util.Base64
 import androidx.core.content.ContextCompat
 import androidx.core.content.pm.PackageInfoCompat
+import com.pixel.gallery.data.repository.viewerMemoryRecords
 import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
@@ -73,7 +74,7 @@ internal object ViewerDiagnosticsInterface {
             "capture" -> {
                 ViewerMemoryDiagnostics.flush()
                 val export = File(folder,"export").apply { mkdirs() }
-                val memory = context.getSharedPreferences("viewer_memory",0).all
+                val memory = context.getSharedPreferences("viewer_memory",0).all.viewerMemoryRecords()
                 File(export,"snapshot.json").writeText(status(context).put("capturedAtMillis",System.currentTimeMillis())
                     .put("viewerMemory",JSONObject(memory)).put("live",ViewerDiagnosticsSnapshot.capture()).toString())
                 for (name in listOf("current.log","previous.log")) {

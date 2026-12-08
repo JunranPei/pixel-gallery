@@ -17,13 +17,13 @@
   }, {
     "className": "com.pixel.gallery.data.repository.VideoSettingsRepository",
     "method": "saveZoom",
-    "parameterTypes": ["boolean", "java.lang.String", "com.pixel.gallery.data.repository.SavedViewerZoom"],
+    "parameterTypes": ["boolean", "java.lang.String", "com.pixel.gallery.data.repository.SavedViewerZoom", "long"],
     "argumentFields": {"2": ["scale", "baseFitScale", "centerX", "centerY", "sourceWidth", "sourceHeight"]},
     "backtrace": false
   }, {
     "className": "com.pixel.gallery.data.repository.VideoSettingsRepository",
     "method": "writeMemory",
-    "parameterTypes": ["java.lang.String", "java.lang.String"],
+    "parameterTypes": ["java.lang.String", "java.lang.String", "long"],
     "where": [{"argument": 0, "contains": ":zoom:"}],
     "backtrace": false
   }, {

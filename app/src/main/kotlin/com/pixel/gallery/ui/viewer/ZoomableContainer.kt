@@ -82,7 +82,7 @@ internal fun ZoomableContainer(
     onPointerStrokeActiveChanged: (Boolean) -> Unit = {},
     onExternalTransformSynced: () -> Unit = {},
     onTransformFrame: (scale: Float, offsetX: Float, offsetY: Float) -> Unit = { _, _, _ -> },
-    onTransformChanged: (scale: Float, offsetX: Float, offsetY: Float) -> Unit = { _, _, _ -> },
+    onTransformChanged: (scale: Float, offsetX: Float, offsetY: Float, fromUser: Boolean) -> Unit = { _, _, _, _ -> },
     content: @Composable () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -160,7 +160,7 @@ internal fun ZoomableContainer(
         gestureScale = renderScale
         gestureOffsetX = renderOffsetX
         gestureOffsetY = renderOffsetY
-        onTransformChanged(renderScale, renderOffsetX, renderOffsetY)
+        onTransformChanged(renderScale, renderOffsetX, renderOffsetY, false)
         endZoomLifecycle()
     }
 
@@ -179,7 +179,7 @@ internal fun ZoomableContainer(
         doubleTapZoomedIntent = syncedScale > 1.01f
         renderFrame(syncedScale, initialOffsetX, initialOffsetY)
         animProgress.snapTo(1f)
-        onTransformChanged(syncedScale, initialOffsetX, initialOffsetY)
+        onTransformChanged(syncedScale, initialOffsetX, initialOffsetY, false)
         trace(
             "ZOOM_PREVIEW_EXTERNAL_SYNC",
             "revision=$transformSyncRevision transform=$syncedScale,$initialOffsetX,$initialOffsetY",
@@ -233,7 +233,7 @@ internal fun ZoomableContainer(
         gestureOffsetY = y
         doubleTapZoomedIntent = resizedScale > 1.01f
         renderFrame(resizedScale, x, y)
-        onTransformChanged(resizedScale, x, y)
+        onTransformChanged(resizedScale, x, y, false)
     }
 
     Box(
@@ -329,7 +329,7 @@ internal fun ZoomableContainer(
                                     gestureOffsetX = finalOffsetX
                                     gestureOffsetY = finalOffsetY
                                     renderFrame(finalScale, finalOffsetX, finalOffsetY)
-                                    onTransformChanged(finalScale, finalOffsetX, finalOffsetY)
+                                    onTransformChanged(finalScale, finalOffsetX, finalOffsetY, true)
                                     trace(
                                         "ZOOM_PREVIEW_ANIMATION_END",
                                         "generation=$generation gesture=$gestureScale,$gestureOffsetX,$gestureOffsetY " +
@@ -362,6 +362,7 @@ internal fun ZoomableContainer(
                     // Wait for the first finger down
                     val firstDown = awaitFirstDown(requireUnconsumed = false)
                     onPointerStrokeActiveChanged(true)
+                    var sample = 0
                     try {
                     trace(
                         "ZOOM_PREVIEW_POINTER_DOWN",
@@ -382,7 +383,6 @@ internal fun ZoomableContainer(
                     var gestureLockChecked = false
                     var zoomIntentDispatched = false
                     var pinchGestureClaimed = false
-                    var sample = 0
                     var endedBecauseConsumed = false
                     var lastSampleTraceTime = Long.MIN_VALUE
 
@@ -554,7 +554,7 @@ internal fun ZoomableContainer(
                     }
                     if (sample > 0) {
                         renderFrame(gestureScale, gestureOffsetX, gestureOffsetY)
-                        onTransformChanged(gestureScale, gestureOffsetX, gestureOffsetY)
+                        onTransformChanged(gestureScale, gestureOffsetX, gestureOffsetY, true)
                         doubleTapZoomedIntent = gestureScale > 1.01f
                     }
                     if (zoomIntentDispatched) {
@@ -570,7 +570,7 @@ internal fun ZoomableContainer(
                     } finally {
                         onPointerStrokeActiveChanged(false)
                         if (animationJob?.isActive != true) {
-                            onTransformChanged(renderScale, renderOffsetX, renderOffsetY)
+                            onTransformChanged(renderScale, renderOffsetX, renderOffsetY, sample > 0)
                             endZoomLifecycle()
                         }
                     }
