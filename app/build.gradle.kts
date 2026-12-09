@@ -106,8 +106,8 @@ android {
         testInstrumentationRunner = if (imageSchedulingProbe)
             "com.pixel.gallery.integration.ImageSchedulingProbe"
         else "com.pixel.gallery.integration.QuickSortSafetyInstrumentation"
-        versionCode = 2094
-        versionName = "4.3.7.5-auto-multitask"
+        versionCode = 2095
+        versionName = "4.3.7.6-auto-multitask"
     }
 
     signingConfigs {

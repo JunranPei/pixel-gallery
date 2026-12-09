@@ -439,7 +439,7 @@ internal fun ViewerScreen(
             pagerState.scrollToPage(photos.lastIndex)
         }
     }
-    var showUI by rememberSaveable { mutableStateOf(true) }
+    var showUI by rememberSaveable { mutableStateOf(false) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var indexMenuAnchor by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
