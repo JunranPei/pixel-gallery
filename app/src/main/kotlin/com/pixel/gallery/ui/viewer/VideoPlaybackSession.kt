@@ -12,7 +12,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.drawable.Icon
-import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.util.Rational
@@ -33,6 +32,9 @@ import com.pixel.gallery.services.VideoPlaybackService
 import java.util.UUID
 import kotlinx.coroutines.*
 
+private const val COMPATIBILITY_FRAME_TIMEOUT_MS = 8_000L
+private const val PRIMARY_FRAME_TIMEOUT_MS = 4_000L
+
 /** View-only playback state. Never changes the media file or the image renderer. */
 class VideoPlaybackSession internal constructor(
     val activity: MainActivity?,
@@ -44,10 +46,12 @@ class VideoPlaybackSession internal constructor(
     val motionPhoto: Boolean,
     val onEnded: () -> Unit,
     initialWindowState: VideoWindowSnapshot? = null,
+    private val sourceMimeType: String? = null,
 ) {
     private val restoredWindow = initialWindowState?.takeIf { !motionPhoto && it.uri == uri }
     val id = UUID.randomUUID().toString()
     private val appContext = context.applicationContext
+    private val localVideo = Uri.parse(uri).scheme.let { it == "content" || it == "file" }
     var settings = initialSettings
         private set
     var muted by mutableStateOf(restoredWindow?.muted ?: initialSettings.muted)
@@ -73,6 +77,7 @@ class VideoPlaybackSession internal constructor(
     var onPresentationCheckpoint: (() -> Unit)? = null
     var captureBusy by mutableStateOf(false)
     var error by mutableStateOf(false)
+        private set
     private var released = false
     private var active = false
     private var routeVisible = false
@@ -80,6 +85,8 @@ class VideoPlaybackSession internal constructor(
     private var inPip = false
     private var pipEntering = false
     private var videoOutputAttached = false
+    private var outputCheck: Job? = null
+    private var surfaceProbe: Job? = null
     private var awaitingAudioReturnOutput = false
     private var pipSourceRect: Rect? = null
     private var lastPipParams: PictureInPictureParams? = null
@@ -110,6 +117,7 @@ class VideoPlaybackSession internal constructor(
     private var audioRegistered = false
     private var initialPosition = restoredWindow?.position ?:
         if (!motionPhoto && initialSettings.rememberPosition) repository.position(sourceKey) else 0L
+    private val openingPosition = initialPosition
 
     val player: ExoPlayer = ExoPlayer.Builder(context, VideoRenderersFactory(context))
         // Keep the current compressed GOP seekable when the video track is disabled.
@@ -171,7 +179,7 @@ class VideoPlaybackSession internal constructor(
             }
             override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
                 // TextureView confirms latching in onSurfaceTextureUpdated instead.
-                if (!outputReadiness.texture && outputReadiness.owns(output)) {
+                if (native == null && !outputReadiness.texture && outputReadiness.owns(output)) {
                     outputReadiness.rendered(output)
                     surface?.takeIf { it.holder.surface === output }?.let { confirmSurfaceBuffer(it) }
                 }
@@ -179,6 +187,7 @@ class VideoPlaybackSession internal constructor(
         })
         player.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() {
+                if (native != null) return
                 firstFrame = true
                 ViewerLoadMetrics.event(
                     "VIDEO_FIRST_FRAME",
@@ -208,7 +217,18 @@ class VideoPlaybackSession internal constructor(
                     if (restoredWindow == null && player.duration > 0 && initialPosition >= player.duration - 1000) player.seekTo(0)
                     initialPosition = 0
                 }
-                if (playbackState == Player.STATE_ENDED) completed()
+                if (playbackState == Player.STATE_ENDED) {
+                    if (!firstFrame && active && routeVisible && activityVisible && !motionPhoto) {
+                        useCompatibilityDecoder("ended_without_picture")
+                    } else completed()
+                }
+                checkVideoOutput()
+            }
+            override fun onTracksChanged(tracks: Tracks) {
+                checkVideoOutput()
+            }
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                checkVideoOutput()
             }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) checkpoint()
@@ -232,17 +252,9 @@ class VideoPlaybackSession internal constructor(
                     "VIDEO_PLAYER_ERROR",
                     "error=${error.errorCodeName} message=${error.message ?: "none"} ${videoDiagnostics()}",
                 )
-                if (released || native != null) return
-                val position = player.currentPosition
-                applyingPolicy = true
-                player.stop()
-                applyingPolicy = false
-                firstFrame = false
-                native = NativeVideoPlayback(appContext, Uri.parse(uri), position,
-                    onReady = { firstFrame = true; applyOptions(); applyPolicy() },
-                    onComplete = ::completed,
-                    onInterrupted = ::pause,
-                    onFailure = { this@VideoPlaybackSession.error = true; wantsPlay = false; refreshAudioService() })
+                val containerParsingFailed = error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+                useCompatibilityDecoder(error.errorCodeName, preferAvformat = containerParsingFailed)
             }
         })
         applyOptions()
@@ -250,15 +262,122 @@ class VideoPlaybackSession internal constructor(
         player.prepare()
     }
 
-    internal fun nativeSurfaceBound(view: SurfaceView) {
-        val output = view.holder.surface
+    private fun useCompatibilityDecoder(reason: String, preferAvformat: Boolean = false) {
+        if (released || native != null || error) return
+        val position = if (firstFrame) player.currentPosition else openingPosition
         ViewerLoadMetrics.event(
-            "VIDEO_NATIVE_SURFACE_BOUND",
-            "valid=${output.isValid} generation=${outputReadiness.generation} ${videoDiagnostics()}",
+            "VIDEO_COMPATIBILITY_DECODER",
+            "reason=$reason ${videoDiagnostics()}",
         )
-        outputReadiness.bind(output, texture = false)
-        native?.refreshPausedFrame()
-        confirmSurfaceBuffer(view, nativeOutput = true)
+        outputCheck?.cancel()
+        outputCheck = null
+        surfaceProbe?.cancel()
+        val fallback = runCatching {
+            NativeVideoPlayback(appContext, Uri.parse(uri), position,
+                preferAvformat = preferAvformat,
+                renderTextSubtitles = sourceMimeType != "video/mpeg" && sourceMimeType != "video/mpeg2",
+                onVideoSize = { size ->
+                    videoSize = size
+                    updatePipParams()
+                },
+                onComplete = ::completed,
+                onInterrupted = ::pause,
+                onFailure = ::failPlayback)
+        }.getOrElse {
+            android.util.Log.w("GalleryVideo", "Could not initialize the compatibility decoder", it)
+            failPlayback()
+            return
+        }
+        native = fallback
+        firstFrame = false
+        videoSize = VideoSize.UNKNOWN
+        videoOutputAttached = false
+        player.stop()
+        applyOptions()
+        applyPolicy()
+    }
+
+    private fun failPlayback() {
+        error = true
+        wantsPlay = false
+        ViewerLoadMetrics.event("VIDEO_PLAYBACK_FAILED", videoDiagnostics())
+        applyPolicy()
+        updatePipParams()
+    }
+
+    internal val canUseSoftwareDecoder: Boolean get() = !motionPhoto && native == null && !error
+
+    internal fun playWithSoftwareDecoder() {
+        if (canUseSoftwareDecoder) useCompatibilityDecoder("requested_by_user")
+    }
+
+    private fun checkVideoOutput() {
+        val visibleOutput = active && routeVisible && (activityVisible || inPip) && videoOutputAttached &&
+            !awaitingAudioReturnOutput && !error
+        val compatibility = native != null
+        val primaryReady = !motionPhoto && player.playbackState == Player.STATE_READY
+        val shouldCheck = visibleOutput &&
+            (compatibility && !outputReadiness.isBuffered ||
+                primaryReady && (!outputReadiness.isBuffered || missingAudioTrack() || missingSeekableTimeline()))
+        if (!shouldCheck) {
+            outputCheck?.cancel()
+            outputCheck = null
+            return
+        }
+        if (outputCheck?.isActive == true) return
+        val generation = outputReadiness.generation
+        val wait = when {
+            compatibility -> COMPATIBILITY_FRAME_TIMEOUT_MS
+            missingSeekableTimeline() -> 500L
+            missingAudioTrack() || !firstFrame && !player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) -> 500L
+            else -> PRIMARY_FRAME_TIMEOUT_MS
+        }
+        outputCheck = outputScope.launch {
+            delay(wait)
+            outputCheck = null
+            if (generation != outputReadiness.generation) return@launch
+            if (compatibility) {
+                if (outputReadiness.isBuffered) return@launch
+                native?.stop()
+                failPlayback()
+            } else {
+                val incompleteTimeline = player.playbackState == Player.STATE_READY && missingSeekableTimeline()
+                val reason = when {
+                    incompleteTimeline -> "local_video_without_seekable_timeline"
+                    missingAudioTrack() -> "no_selected_audio_track"
+                    outputReadiness.isBuffered -> return@launch
+                    player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) -> "no_picture_on_bound_output"
+                    else -> "no_selected_video_track"
+                }
+                useCompatibilityDecoder(reason, preferAvformat = incompleteTimeline)
+            }
+        }
+    }
+
+    private fun missingAudioTrack(): Boolean {
+        val tracks = player.currentTracks
+        return tracks.containsType(C.TRACK_TYPE_AUDIO) && !tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)
+    }
+
+    private fun missingSeekableTimeline(): Boolean =
+        localVideo && !player.isCurrentMediaItemSeekable && player.duration <= 0L
+
+    internal fun onTextureFrame(output: Surface) {
+        if (!outputReadiness.owns(output) || outputReadiness.isBuffered) return
+        outputReadiness.rendered(output)
+        pictureAvailable()
+    }
+
+    private fun pictureAvailable() {
+        outputCheck?.cancel()
+        outputCheck = null
+        if (!firstFrame) {
+            firstFrame = true
+            ViewerLoadMetrics.event("VIDEO_FIRST_FRAME", videoDiagnostics())
+        }
+        native?.onPictureAvailable()
+        updatePipParams()
+        checkVideoOutput()
     }
 
     /**
@@ -323,22 +442,26 @@ class VideoPlaybackSession internal constructor(
     private fun confirmSurfaceBuffer(view: SurfaceView, nativeOutput: Boolean = false) {
         val output = view.holder.surface
         val generation = outputReadiness.generation
-        outputScope.launch {
-            // Check the new surface only until a buffer exists, never during steady playback.
-            repeat(12) {
-                if (!outputReadiness.owns(output, generation) || released) return@launch
-                val copied = try {
-                    withTimeoutOrNull(100) { captureVideoFrame(view, 1, 1) }
-                } catch (cancelled: CancellationException) { throw cancelled }
-                catch (_: Exception) { null }
-                if (copied != null) {
-                    copied.recycle()
-                    outputReadiness.bufferAvailable(output, generation)
-                    ViewerLoadMetrics.event("VIDEO_BUFFER_AVAILABLE", "generation=$generation ${videoDiagnostics()}")
-                    if (nativeOutput && outputReadiness.owns(output, generation)) outputReadiness.rendered(output)
-                    return@launch
+        surfaceProbe?.cancel()
+        surfaceProbe = outputScope.launch {
+            // Keep probing this output through slow initial decode. Stop once a buffer is available.
+            withTimeoutOrNull(if (nativeOutput) COMPATIBILITY_FRAME_TIMEOUT_MS else PRIMARY_FRAME_TIMEOUT_MS) {
+                while (outputReadiness.owns(output, generation) && !released) {
+                    val copied = try {
+                        withTimeoutOrNull(100) { captureVideoFrame(view, 1, 1) }
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { null }
+                    if (copied != null) {
+                        copied.recycle()
+                        if (!outputReadiness.owns(output, generation)) break
+                        outputReadiness.bufferAvailable(output, generation)
+                        ViewerLoadMetrics.event("VIDEO_BUFFER_AVAILABLE", "generation=$generation ${videoDiagnostics()}")
+                        if (nativeOutput) outputReadiness.rendered(output)
+                        pictureAvailable()
+                        break
+                    }
+                    delay(60)
                 }
-                delay(32)
             }
         }
     }
@@ -394,11 +517,10 @@ class VideoPlaybackSession internal constructor(
 
     private fun applyPolicy() {
         if (released) return
-        val allowed = active && routeVisible && (activityVisible || inPip || pipEntering ||
+        val allowed = !error && active && routeVisible && (activityVisible || inPip || pipEntering ||
             (!motionPhoto && hasBackgroundAudio))
         applyingPolicy = true
         player.playWhenReady = allowed && wantsPlay && native == null
-        native?.setPlaying(allowed && wantsPlay)
         // Audio-only playback must not keep decoding an invisible video track.
         val audioOnly = !activityVisible && !inPip && !pipEntering && hasBackgroundAudio
         if (audioOnly) awaitingAudioReturnOutput = true
@@ -408,6 +530,10 @@ class VideoPlaybackSession internal constructor(
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, disableVideo).build()
         }
+        native?.setPlaybackPolicy(
+            play = allowed && wantsPlay && (videoOutputAttached || audioOnly),
+            preview = allowed && !disableVideo && videoOutputAttached,
+        )
         applyingPolicy = false
         ViewerLoadMetrics.event(
             "VIDEO_POLICY",
@@ -415,16 +541,25 @@ class VideoPlaybackSession internal constructor(
                 "${videoDiagnostics()}",
         )
         refreshAudioService()
+        checkVideoOutput()
     }
 
     internal fun onVideoOutputAttached(attached: Boolean) {
         videoOutputAttached = attached
+        outputCheck?.cancel()
+        outputCheck = null
+        surfaceProbe?.cancel()
+        if (attached && native != null && !outputReadiness.texture) {
+            surface?.let { confirmSurfaceBuffer(it, nativeOutput = true) }
+        }
         // Queue the real output before re-enabling the video renderer. Audio continues
         // while Android recreates the window; no placeholder decoder is needed.
-        if (attached && awaitingAudioReturnOutput) applyPolicy()
+        if (native != null || (attached && awaitingAudioReturnOutput)) applyPolicy()
+        else checkVideoOutput()
     }
 
     fun togglePlay() {
+        if (error || released) return
         wantsPlay = !wantsPlay
         if (wantsPlay && player.playbackState == Player.STATE_ENDED) player.seekTo(0)
         applyPolicy()
@@ -433,7 +568,7 @@ class VideoPlaybackSession internal constructor(
 
     fun pause() { wantsPlay = false; checkpoint(); applyPolicy(); updatePipParams() }
     fun play() {
-        if (released) return
+        if (error || released) return
         wantsPlay = true
         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
         applyPolicy()
@@ -470,7 +605,7 @@ class VideoPlaybackSession internal constructor(
     private fun completed() {
         if (!motionPhoto) repository.savePosition(sourceKey, 0)
         wantsPlay = false
-        refreshAudioService()
+        applyPolicy()
         updatePipParams()
         if (!motionPhoto && active && routeVisible && settings.endAction == VideoEndAction.NEXT) onEnded()
     }
@@ -517,7 +652,7 @@ class VideoPlaybackSession internal constructor(
     private fun pipParams(): PictureInPictureParams {
         val width = native?.width ?: videoSize.width
         val height = native?.height ?: videoSize.height
-        val pixelRatio = if (native == null) videoSize.pixelWidthHeightRatio else 1f
+        val pixelRatio = videoSize.pixelWidthHeightRatio
         val rawRatio = if (width > 0 && height > 0) width.toFloat() * pixelRatio / height else 16f / 9f
         val ratio = (if (contentRotationDegrees % 180 != 0) 1f / rawRatio else rawRatio).coerceIn(1f / 2.39f, 2.39f)
         val builder = PictureInPictureParams.Builder().setAspectRatio(Rational((ratio * 10000).toInt(), 10000))
@@ -571,7 +706,7 @@ class VideoPlaybackSession internal constructor(
     }
 
     private fun refreshAudioService() {
-        val needed = !motionPhoto && active && routeVisible && hasBackgroundAudio &&
+        val needed = !error && !motionPhoto && active && routeVisible && hasBackgroundAudio &&
             (wantsPlay || pipAudioRequested || (audioRegistered && !activityVisible))
         if (needed && !audioRegistered) {
             audioRegistered = VideoPlaybackService.retain(appContext, this)
@@ -620,7 +755,9 @@ class VideoPlaybackSession internal constructor(
             "surfaceValid=${output?.isValid ?: false} textureAvailable=${textureView?.isAvailable ?: false} " +
             "outputGeneration=${outputReadiness.generation} outputReady=${outputReadiness.isReady} " +
             "outputBuffered=${outputReadiness.isBuffered} active=$active routeVisible=$routeVisible " +
-            "activityVisible=$activityVisible inPip=$inPip released=$released$counters"
+            "activityVisible=$activityVisible inPip=$inPip released=$released" +
+            " audioSelected=${player.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO)}$counters" +
+            (native?.let { " compatibilityPosition=${it.currentPosition} compatibilityAudioTracks=${it.audioTracks}" } ?: "")
     }
 
     private fun playbackStateName(value: Int): String = when (value) {
@@ -630,73 +767,4 @@ class VideoPlaybackSession internal constructor(
         Player.STATE_ENDED -> "ENDED"
         else -> value.toString()
     }
-}
-
-/** The existing platform decoder fallback, with playback independent of Surface lifetime. */
-class NativeVideoPlayback(context: Context, uri: Uri, position: Long,
-    onReady: () -> Unit, onComplete: () -> Unit, private val onInterrupted: () -> Unit, onFailure: () -> Unit) {
-    private val media = MediaPlayer()
-    private var ready = false
-    private val appContext = context.applicationContext
-    private val audioManager = context.getSystemService(android.media.AudioManager::class.java)
-    private var hasAudioFocus = false
-    private val audioFocus = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
-        .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).build())
-        .setOnAudioFocusChangeListener { change ->
-            if (change < 0) { hasAudioFocus = false; onInterrupted() }
-        }.build()
-    private val noisyReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: android.content.Intent) { onInterrupted() }
-    }
-    val isPlaying get() = ready && runCatching { media.isPlaying }.getOrDefault(false)
-    val currentPosition get() = if (ready) runCatching { media.currentPosition }.getOrDefault(0) else 0
-    val duration get() = if (ready) runCatching { media.duration }.getOrDefault(0) else 0
-    val width get() = if (ready) media.videoWidth else 0
-    val height get() = if (ready) media.videoHeight else 0
-    init {
-        androidx.core.content.ContextCompat.registerReceiver(appContext, noisyReceiver,
-            android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY),
-            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
-        media.setWakeMode(context, android.os.PowerManager.PARTIAL_WAKE_LOCK)
-        media.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).build())
-        media.setOnPreparedListener {
-            ready = true
-            val resume = if (position >= it.duration - 1000) 0 else position.coerceAtLeast(0).toInt()
-            it.seekTo(resume)
-            onReady()
-        }
-        media.setOnCompletionListener { onComplete() }
-        media.setOnErrorListener { _, _, _ -> onFailure(); true }
-        runCatching { media.setDataSource(context, uri); media.prepareAsync() }.onFailure { onFailure() }
-    }
-    fun setSurface(surface: Surface?) { runCatching { media.setSurface(surface) } }
-    fun refreshPausedFrame() {
-        if (ready && !isPlaying) runCatching { media.seekTo(currentPosition.toLong(), MediaPlayer.SEEK_CLOSEST) }
-    }
-    fun configure(muted: Boolean, speed: Float, loop: Boolean) {
-        if (!ready) return
-        media.setVolume(if (muted) 0f else 1f, if (muted) 0f else 1f)
-        media.isLooping = loop
-        setSpeed(speed)
-    }
-    fun setSpeed(speed: Float): Boolean {
-        if (!ready) return true
-        val playing = isPlaying
-        return runCatching {
-            media.playbackParams = media.playbackParams.setSpeed(speed)
-            if (!playing && media.isPlaying) media.pause()
-        }.isSuccess
-    }
-    fun setPlaying(play: Boolean) { if (ready) { if (play) start() else pause() } }
-    fun start() {
-        if (!ready) return
-        if (!hasAudioFocus) hasAudioFocus = audioManager.requestAudioFocus(audioFocus) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        if (hasAudioFocus) runCatching { media.start() } else onInterrupted()
-    }
-    fun pause() {
-        if (ready) runCatching { media.pause() }
-        if (hasAudioFocus) { hasAudioFocus = false; audioManager.abandonAudioFocusRequest(audioFocus) }
-    }
-    fun seekTo(position: Int) { if (ready) media.seekTo(position) }
-    fun release() { pause(); ready = false; runCatching { appContext.unregisterReceiver(noisyReceiver) }; media.release() }
 }

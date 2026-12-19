@@ -505,6 +505,12 @@ private fun MainScaffoldContent(
     val labelsGridColumns by remember(photosViewModel) { photosViewModel.pageGridColumns("labels") }.collectAsState(initial = 4)
     val hiddenAlbumsColumns by remember(photosViewModel) { photosViewModel.pageGridColumns("hidden-albums") }.collectAsState(initial = 4)
     val externalMedia by photosViewModel.externalMedia.collectAsState()
+    val openVideoDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val mime = context.contentResolver.getType(uri)?.takeIf { it.startsWith("video/") } ?: "video/*"
+            photosViewModel.setExternalMediaUri(uri.toString(), mime)
+        }
+    }
 
     val photoSortOrder by photosViewModel.photoSortOrder.collectAsState()
     val albumSortOrder by photosViewModel.albumSortOrder.collectAsState()
@@ -1198,6 +1204,10 @@ private fun MainScaffoldContent(
                         }
                     },
                     onDismissRequest = { showMenu = false },
+                    onOpenVideo = {
+                        showMenu = false
+                        openVideoDocument.launch(arrayOf("*/*"))
+                    },
                     showQuickSort = homeVisiblePage == 0 && !quickSortEnabled,
                     sortLabel = if (homeVisiblePage == 0) "Sort photos" else "Sort albums",
                     duplicateLabel = stringResource(
@@ -1894,8 +1904,9 @@ private fun MainScaffoldContent(
         else -> null
     }
 
+    val viewerRouteKey = remember(retainedViewer) { retainedViewer?.stableStateKey() }
     val viewerPage: GalleryPageContent? = if (retainedViewer != null) {
-        key(remember(retainedViewer) { retainedViewer.stableStateKey() }) {
+        key(viewerRouteKey) {
                 val viewer = retainedViewer
                 val cachedAlbumPhotos = viewer.albumName?.let { name ->
                     albumPhotoLists[if (viewer.hiddenAlbum) "hidden:$name" else name]
@@ -2313,7 +2324,10 @@ private fun MainScaffoldContent(
 
             // The same viewer model remains mounted beneath Move/Copy.
             viewerPage?.let { page ->
-                RetainedGalleryLayer(visible = visibleViewer != null && reviewPage == null) { page.content() }
+                // The deferred content owns the pager, independently of the page model above.
+                key(viewerRouteKey) {
+                    RetainedGalleryLayer(visible = visibleViewer != null && reviewPage == null) { page.content() }
+                }
             }
 
 
