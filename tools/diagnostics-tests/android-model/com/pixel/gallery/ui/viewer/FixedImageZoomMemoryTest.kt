@@ -5,6 +5,8 @@ import android.content.ContextWrapper
 import android.graphics.PointF
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.pixel.gallery.data.repository.VideoSettingsRepository
+import com.pixel.gallery.data.repository.SavedViewerZoom
+import com.pixel.gallery.data.repository.viewerMemoryRecords
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -60,12 +62,129 @@ class FixedImageZoomMemoryTest {
         fun fresh() = rememberedImageTransforms(repository, ViewerTransformStateStore()) { true }
         for ((name, w, h) in samples) for (relative in listOf(1.1f, 1.4f, 3f)) {
             val original = state(w, h, relative)
-            fresh().save(name, original, "composition-dispose")
+            fresh().apply { save(name, original, "preview-gesture"); checkpoint() }
             val restored = fresh().get(name)!!
             assertEquals(name, relative, restored.scale / restored.baseFitScale, .00001f)
             assertEquals(w, restored.sourceWidth)
             assertEquals(h, restored.sourceHeight)
         }
+    }
+
+    private fun isolatedMemory(): Context {
+        val app = RuntimeEnvironment.getApplication()
+        val token = UUID.randomUUID().toString()
+        return object : ContextWrapper(app) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                app.getSharedPreferences("$token-$name", mode)
+            override fun getApplicationContext(): Context = this
+        }
+    }
+
+    private fun repository(context: Context) = VideoSettingsRepository(context).also { repository ->
+        runBlocking { withTimeout(15000) { repository.imageSettings.first { it != null } } }
+    }
+
+    private fun zoom(relative: Float) = SavedViewerZoom(relative, 540f, 720f, 1f, 1080, 1440)
+
+    @Test fun upgradeRemovesDefaultRecordsAndRetainsAdjustedAndRotationRecords() {
+        val context = isolatedMemory()
+        val prefs = context.getSharedPreferences("viewer_memory", 0)
+        val gson = com.google.gson.Gson()
+        prefs.edit().also { edit ->
+            repeat(437) { edit.putString("image:zoom:default-$it", gson.toJson(zoom(1f))) }
+            repeat(69) { edit.putString("image:zoom:above-$it", gson.toJson(zoom(2f))) }
+            repeat(4) { edit.putString("image:zoom:below-$it", gson.toJson(zoom(.65f))) }
+            edit.putString("image:rotation:rotated", "90")
+            edit.putString("video:rotation:rotated", "180")
+        }.commit()
+        assertEquals(512, prefs.all.viewerMemoryRecords().size)
+
+        val repo = repository(context)
+        repo.saveZoom(false, "new-adjustment", zoom(3f), 1000L)
+        val remaining = prefs.all.viewerMemoryRecords()
+        assertEquals(76, remaining.size)
+        assertFalse(remaining.keys.any { it.contains("default-") })
+        assertEquals(69, remaining.keys.count { it.contains("above-") })
+        assertEquals(4, remaining.keys.count { it.contains("below-") })
+        assertEquals(90, repo.contentRotation(false, "rotated"))
+        assertEquals(180, repo.contentRotation(true, "rotated"))
+        assertNull(repo.zoom(false, "default-0"))
+        assertEquals(.65f, repo.zoom(false, "below-0")!!.scale, .001f)
+    }
+
+    @Test fun historyEvictsByInteractionTimeAndBackgroundCheckpointDoesNotRefreshAge() {
+        val context = isolatedMemory()
+        val prefs = context.getSharedPreferences("viewer_memory", 0)
+        val repo = repository(context)
+        // Reverse arrival order to ensure the eviction decision is based on the timestamps.
+        for (index in 511 downTo 0) repo.saveZoom(false, "image-$index", zoom(2f), 1000L + index)
+        assertEquals(512, prefs.all.viewerMemoryRecords().size)
+        val passive = rememberedImageTransforms(repo, ViewerTransformStateStore()) { true }
+        val older = passive.get("image-0")!!
+        val before = prefs.all
+        passive.save("image-0", older, "preview-sync")
+        passive.checkpoint()
+        passive.save("image-0", older, "composition-dispose")
+        assertEquals(before, prefs.all)
+
+        repo.saveZoom(false, "image-1", zoom(3f), 2000L)
+        repo.saveZoom(false, "new-1", zoom(2f), 3000L)
+        assertNull(repo.zoom(false, "image-0"))
+        assertEquals(3f, repo.zoom(false, "image-1")!!.scale, .001f)
+        repo.saveZoom(false, "new-2", zoom(2f), 4000L)
+        assertNull(repo.zoom(false, "image-2"))
+        repo.saveZoom(false, "late-old", zoom(2f), 500L)
+        assertNull(repo.zoom(false, "late-old"))
+        assertEquals(512, prefs.all.viewerMemoryRecords().size)
+        assertEquals(512, prefs.all.keys.count { it.startsWith("__viewer_memory_time:") })
+        assertNull(repository(context).zoom(false, "image-0"))
+        assertEquals(3f, repository(context).zoom(false, "image-1")!!.scale, .001f)
+    }
+
+    @Test fun videoNearFitAdjustmentIsKeptWhileExactFitUsesDefault() {
+        val context = isolatedMemory()
+        val prefs = context.getSharedPreferences("viewer_memory", 0)
+        val gson = com.google.gson.Gson()
+        prefs.edit()
+            .putString("video:zoom:fit", gson.toJson(SavedViewerZoom(1f, .5f, .5f)))
+            .putString("video:zoom:adjusted", gson.toJson(SavedViewerZoom(1.01f, .5f, .5f)))
+            .commit()
+        val repo = repository(context)
+        repo.saveZoom(false, "migration-trigger", zoom(2f), 1000L)
+        assertNull(repo.zoom(true, "fit"))
+        assertFalse(prefs.contains("video:zoom:fit"))
+        assertEquals(1.01f, repo.zoom(true, "adjusted")!!.scale, .0001f)
+    }
+
+    @Test fun explicitFitResetRemovesRecordAndOlderPendingWindowCannotRestoreIt() {
+        val context = isolatedMemory()
+        val prefs = context.getSharedPreferences("viewer_memory", 0)
+        val repo = repository(context)
+        fun fresh() = rememberedImageTransforms(repo, ViewerTransformStateStore()) { true }
+        val default = fresh()
+        default.save("untouched", state(1080, 1440, 1f), "preview-sync")
+        default.checkpoint()
+        assertNull(repo.zoom(false, "untouched"))
+        assertFalse(prefs.all.viewerMemoryRecords().containsKey("image:zoom:untouched"))
+
+        val initial = fresh()
+        initial.save("same-image", state(1080, 1440, 2f), "preview-gesture")
+        initial.checkpoint()
+        val older = fresh()
+        older.get("same-image")
+        older.save("same-image", state(1080, 1440, 3f), "preview-gesture")
+        val reset = fresh()
+        assertNotNull(reset.get("same-image"))
+        reset.save("same-image", state(1080, 1440, 1f), "preview-gesture")
+        reset.checkpoint()
+        older.checkpoint()
+        initial.checkpoint()
+        assertNull(fresh().get("same-image"))
+        assertFalse(prefs.contains("image:zoom:same-image"))
+        assertFalse(prefs.contains("__viewer_memory_time:image:zoom:same-image"))
+        reset.save("same-image", state(1080, 1440, .65f), "preview-gesture")
+        reset.checkpoint()
+        assertEquals(.65f, fresh().get("same-image")!!.let { it.scale / it.baseFitScale }, .001f)
     }
 
     @Test fun actualSsivRestoreAndSnapshotKeepsAllSampleScales() {

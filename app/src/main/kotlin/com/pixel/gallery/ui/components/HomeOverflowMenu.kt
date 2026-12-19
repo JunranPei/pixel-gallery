@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.FileCopy
+import androidx.compose.material.icons.outlined.VideoFile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,11 +48,13 @@ fun HomeOverflowMenu(
     onSort: () -> Unit,
     onFindDuplicates: () -> Unit,
     onSettings: () -> Unit,
+    onOpenVideo: () -> Unit,
     mediaType: MediaTypeFilter = MediaTypeFilter.ALL,
     onMediaTypeChange: (MediaTypeFilter) -> Unit = {},
 ) {
     GalleryOverflowButton(expanded, onExpandedChange, onSettings = onSettings) {
         MediaTypeMenuSection(mediaType, onMediaTypeChange)
+        GalleryMenuRow(stringResource(R.string.open_video_file), Icons.Outlined.VideoFile, onClick = onOpenVideo)
         if (showQuickSort) {
             GalleryMenuRow(
                 label = stringResource(R.string.qs_start),

@@ -183,3 +183,5 @@ The original Aves project is licensed under the [BSD 3-Clause "New" or "Revised"
 
 Distributed under the GNU Public License GPL-3. See `LICENSE` for more information.
 
+Software video playback uses [VideoLAN LibVLC for Android](https://code.videolan.org/videolan/libvlcjni), distributed under the [GNU LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html).
+

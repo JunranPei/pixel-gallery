@@ -13,6 +13,7 @@ class VideoPlayerInstrumentation : Instrumentation() {
             val report = when (suite) {
                 "motion-power" -> MotionPowerChecks(this).exercise()
                 "pip" -> VideoPipControlChecks(this).exercise()
+                "compatibility" -> VideoPlayerChecks(this).exerciseCompatibility()
                 else -> VideoPlayerChecks(this).exercise()
             }
             result.putString("stream", "\n$report\n")

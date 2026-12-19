@@ -17,8 +17,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 
 enum class VideoEndAction { STOP, LOOP, NEXT }
 enum class VideoBackgroundAction { PAUSE, AUDIO, PIP }
@@ -34,6 +36,23 @@ data class ImageViewerSettings(
 
 data class SavedViewerZoom(val scale: Float, val centerX: Float, val centerY: Float,
     val baseFitScale: Float = 1f, val sourceWidth: Int = 0, val sourceHeight: Int = 0)
+
+private const val VIEWER_MEMORY_LIMIT = 512
+private const val VIEWER_MEMORY_TIME_PREFIX = "__viewer_memory_time:"
+private const val VIEWER_MEMORY_MIGRATED = "__viewer_memory_ordered_v1"
+private val viewerMemoryClock = AtomicLong()
+
+internal fun nextViewerMemoryTime(): Long = viewerMemoryClock.updateAndGet { previous ->
+    maxOf(System.currentTimeMillis(), previous + 1)
+}
+
+internal fun Map<String, *>.viewerMemoryRecords() = filterKeys { key ->
+    key.startsWith("image:") || key.startsWith("video:")
+}
+
+private fun SavedViewerZoom.isDefaultZoom(isVideo: Boolean): Boolean =
+    scale.isFinite() && scale > 0f && baseFitScale.isFinite() && baseFitScale > 0f &&
+        abs(scale / baseFitScale - 1f) <= if (isVideo) 0.001f else 0.02f
 
 data class VideoSettings(
     val autoplay: Boolean = true,
@@ -64,6 +83,7 @@ class VideoSettingsRepository @Inject constructor(@ApplicationContext context: C
     @Volatile private var imageMemoryPolicy: Pair<Boolean, Boolean>? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val gson = Gson()
+    private val recentResets = LinkedHashMap<String, Long>()
     private val key = stringPreferencesKey("settings")
     private val imageKey = stringPreferencesKey("image_settings")
     private fun decodeImage(value: String?): ImageViewerSettings = runCatching {
@@ -78,6 +98,16 @@ class VideoSettingsRepository @Inject constructor(@ApplicationContext context: C
         .stateIn(scope, SharingStarted.Eagerly, null)
     val imageSettings = store.data.map { decodeImage(it[imageKey]) }
         .stateIn(scope, SharingStarted.Eagerly, null)
+
+    init {
+        val stored = viewerHistory.all
+        val newest = stored.asSequence().filter { it.key.startsWith(VIEWER_MEMORY_TIME_PREFIX) }
+            .mapNotNull { it.value as? Long }.maxOrNull() ?: 0L
+        viewerMemoryClock.updateAndGet { maxOf(it, newest) }
+        if (stored[VIEWER_MEMORY_MIGRATED] != true) {
+            scope.launch { migrateViewerMemory() }
+        }
+    }
 
     fun update(transform: (VideoSettings) -> VideoSettings) {
         scope.launch { store.edit {
@@ -99,8 +129,39 @@ class VideoSettingsRepository @Inject constructor(@ApplicationContext context: C
 
     @Synchronized
     private fun clearMemory(prefix: String) {
-        val keys = viewerHistory.all.keys.filter { it.startsWith(prefix) }
-        if (keys.isNotEmpty()) viewerHistory.edit().also { edit -> keys.forEach(edit::remove) }.apply()
+        val keys = viewerHistory.all.viewerMemoryRecords().keys.filter { it.startsWith(prefix) }
+        if (keys.isNotEmpty()) viewerHistory.edit().also { edit ->
+            keys.forEach { key ->
+                edit.remove(key).remove(VIEWER_MEMORY_TIME_PREFIX + key)
+            }
+        }.apply()
+        recentResets.keys.removeAll { it.startsWith(prefix) }
+    }
+
+    private fun memoryTime(key: String): Long = viewerHistory.getLong(VIEWER_MEMORY_TIME_PREFIX + key, 0L)
+
+    @Synchronized
+    private fun migrateViewerMemory() {
+        if (viewerHistory.getBoolean(VIEWER_MEMORY_MIGRATED, false)) return
+        val records = viewerHistory.all.viewerMemoryRecords()
+        val defaults = records.filter { (key, value) ->
+            key.contains(":zoom:") && value is String &&
+                runCatching {
+                    gson.fromJson(value, SavedViewerZoom::class.java)?.isDefaultZoom(key.startsWith("video:")) == true
+                }
+                    .getOrDefault(false)
+        }.keys
+        val remaining = records.keys - defaults
+        val excess = if (remaining.size > VIEWER_MEMORY_LIMIT) {
+            remaining.sortedWith(compareBy<String> { memoryTime(it) }.thenBy { it })
+                .take(remaining.size - VIEWER_MEMORY_LIMIT)
+        } else emptyList()
+        viewerHistory.edit().also { edit ->
+            (defaults + excess).forEach { key ->
+                edit.remove(key).remove(VIEWER_MEMORY_TIME_PREFIX + key)
+            }
+            edit.putBoolean(VIEWER_MEMORY_MIGRATED, true)
+        }.apply()
     }
 
     // Separate namespace: old ActivityInfo values must never become content angles.
@@ -110,59 +171,98 @@ class VideoSettingsRepository @Inject constructor(@ApplicationContext context: C
 
     fun saveContentRotation(isVideo: Boolean, source: String, degrees: Int) {
         if (degrees in listOf(0, 90, 180, 270)) {
-            writeMemory("${if (isVideo) "video" else "image"}:rotation:$source", degrees.toString())
+            writeMemory("${if (isVideo) "video" else "image"}:rotation:$source", degrees.toString(), nextViewerMemoryTime())
         }
     }
 
     fun zoom(isVideo: Boolean, source: String): SavedViewerZoom? = runCatching {
         gson.fromJson(viewerHistory.getString("${if (isVideo) "video" else "image"}:zoom:$source", null), SavedViewerZoom::class.java)
-    }.getOrNull()?.takeIf { it.scale.isFinite() && it.scale > 0 && it.centerX.isFinite() && it.centerY.isFinite() }
+    }.getOrNull()?.takeIf { it.scale.isFinite() && it.scale > 0 && it.centerX.isFinite() && it.centerY.isFinite() && !it.isDefaultZoom(isVideo) }
         .also { value ->
             if (ViewerMemoryDiagnostics.isEnabled) ViewerMemoryDiagnostics.event(
                 "VIEWER_MEMORY_READ",
                 "video=$isVideo hit=${value != null} scale=${value?.scale} " +
                     "base=${value?.baseFitScale} sourceSize=${value?.sourceWidth}x${value?.sourceHeight} " +
-                    "records=${viewerHistory.all.size}",
+                    "records=${viewerHistory.all.viewerMemoryRecords().size}",
                 imageKey = source,
             )
         }
 
-    fun saveZoom(isVideo: Boolean, source: String, value: SavedViewerZoom) {
+    fun saveZoom(isVideo: Boolean, source: String, value: SavedViewerZoom, changedAtMillis: Long = nextViewerMemoryTime()) {
         val allowed = if (isVideo) settings.value?.rememberView == true else imageSettings.value?.rememberView == true
         if (!allowed && ViewerMemoryDiagnostics.isEnabled) ViewerMemoryDiagnostics.event(
             "VIEWER_MEMORY_WRITE_BLOCKED",
             "video=$isVideo settingsLoaded=${if (isVideo) settings.value != null else imageSettings.value != null}",
             imageKey = source,
         )
-        if (allowed) writeMemory("${if (isVideo) "video" else "image"}:zoom:$source", gson.toJson(value))
+        if (allowed) writeMemory(
+            "${if (isVideo) "video" else "image"}:zoom:$source",
+            if (value.isDefaultZoom(isVideo)) null else gson.toJson(value),
+            changedAtMillis,
+        )
     }
 
     @Synchronized
-    private fun writeMemory(key: String, value: String) {
+    private fun writeMemory(key: String, value: String?, changedAtMillis: Long) {
         val video = key.startsWith("video:")
         val policy = (if (video) videoMemoryPolicy else imageMemoryPolicy)
             ?: if (video) ((settings.value?.rememberView == true) to (settings.value?.rememberView == true))
             else ((imageSettings.value?.rememberView == true) to (imageSettings.value?.rememberView == true))
         val directionRecord = key.contains(":direction:") || key.contains(":rotation:")
         if (if (directionRecord) !policy.first else !policy.second) return
-        if (viewerHistory.getString(key, null) == value) return
+        migrateViewerMemory()
+        val previous = viewerHistory.getString(key, null)
+        if (changedAtMillis < maxOf(memoryTime(key), recentResets[key] ?: 0L)) return
+        if (value == null) {
+            if (video && previous == null) return
+            recentResets.remove(key)
+            recentResets[key] = changedAtMillis
+            while (recentResets.size > VIEWER_MEMORY_LIMIT) recentResets.entries.iterator().run { next(); remove() }
+            if (previous == null) return
+            viewerHistory.edit().remove(key).remove(VIEWER_MEMORY_TIME_PREFIX + key).apply()
+            if (ViewerMemoryDiagnostics.isEnabled) ViewerMemoryDiagnostics.event(
+                "VIEWER_MEMORY_RESET",
+                "previous=$previous changedAtMillis=$changedAtMillis records=${viewerHistory.all.viewerMemoryRecords().size}", imageKey = key,
+            )
+            return
+        }
+        if (previous == value) {
+            // Images reach this method only after an actual unsaved gesture.
+            // A recurring video checkpoint with the same value keeps its old age.
+            if (key.startsWith("image:zoom:") && changedAtMillis > memoryTime(key)) {
+                viewerHistory.edit().putLong(VIEWER_MEMORY_TIME_PREFIX + key, changedAtMillis).apply()
+            }
+            return
+        }
         val edit = viewerHistory.edit()
-        if (!viewerHistory.contains(key) && viewerHistory.all.size >= 512) {
-            viewerHistory.all.keys.take(viewerHistory.all.size - 511).forEach { removed ->
-                if (ViewerMemoryDiagnostics.isEnabled) ViewerMemoryDiagnostics.event(
-                    "VIEWER_MEMORY_EVICT",
-                    "incoming=$key previous=${viewerHistory.getString(removed, null)} records=${viewerHistory.all.size}",
-                    imageKey = removed,
-                )
-                edit.remove(removed)
+        if (previous == null) {
+            val entries = viewerHistory.all
+            val records = entries.viewerMemoryRecords()
+            if (records.size >= VIEWER_MEMORY_LIMIT) {
+                fun recordedTime(source: String) = entries[VIEWER_MEMORY_TIME_PREFIX + source] as? Long ?: 0L
+                val comparator = compareBy<String> { recordedTime(it) }.thenBy { it }
+                val victims = if (records.size == VIEWER_MEMORY_LIMIT) {
+                    listOf(records.keys.minWith(comparator))
+                } else records.keys.sortedWith(comparator).take(records.size - VIEWER_MEMORY_LIMIT + 1)
+                if (changedAtMillis < recordedTime(victims.last())) return
+                victims.forEach { removed ->
+                    if (ViewerMemoryDiagnostics.isEnabled) ViewerMemoryDiagnostics.event(
+                        "VIEWER_MEMORY_EVICT",
+                        "incoming=$key previous=${records[removed]} records=${records.size} " +
+                            "removedAtMillis=${recordedTime(removed)} incomingAtMillis=$changedAtMillis",
+                        imageKey = removed,
+                    )
+                    edit.remove(removed).remove(VIEWER_MEMORY_TIME_PREFIX + removed)
+                }
             }
         }
         if (ViewerMemoryDiagnostics.isEnabled) ViewerMemoryDiagnostics.event(
             "VIEWER_MEMORY_WRITE",
-            "previous=${viewerHistory.getString(key, null)} next=$value records=${viewerHistory.all.size}",
+            "previous=$previous next=$value records=${viewerHistory.all.viewerMemoryRecords().size} changedAtMillis=$changedAtMillis",
             imageKey = key,
         )
-        edit.putString(key, value).apply()
+        recentResets.remove(key)
+        edit.putString(key, value).putLong(VIEWER_MEMORY_TIME_PREFIX + key, changedAtMillis).apply()
     }
 
     fun position(sourceKey: String): Long = history.getLong(sourceKey, 0L).coerceAtLeast(0L)
