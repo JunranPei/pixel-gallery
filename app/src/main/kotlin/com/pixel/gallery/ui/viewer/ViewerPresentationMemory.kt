@@ -51,8 +51,8 @@ internal fun rememberedImageTransforms(
                 inSession
             }
         },
-        writeSaved = { key, state ->
-            if (shouldPersist()) {
+        writeSaved = { key, state, changedAtMillis ->
+            if (shouldPersist() && changedAtMillis != null) {
                 repository.saveZoom(
                     false,
                     key,
@@ -60,6 +60,7 @@ internal fun rememberedImageTransforms(
                         state.scale, state.sourceCenter.x, state.sourceCenter.y,
                         state.baseFitScale, state.sourceWidth, state.sourceHeight,
                     ),
+                    changedAtMillis,
                 )
             }
         },

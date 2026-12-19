@@ -477,8 +477,19 @@ fun PhotoTile(
                 .addListener(thumbnailListener)
         }
     }
-    val formattedDuration = remember(media.durationMillis) {
-        media.durationMillis?.let { ms ->
+    val indexedDuration = media.durationMillis?.takeIf { it > 0 }
+    val duration by androidx.compose.runtime.produceState(
+        indexedDuration, media, isFastScrolling,
+    ) {
+        value = indexedDuration
+        if (isVideo && indexedDuration == null && !isFastScrolling) {
+            value = com.pixel.gallery.glide.SoftwareVideoPreview.duration(
+                context, Uri.parse(media.uri), media.dateModifiedMillis, media.sizeBytes,
+            )
+        }
+    }
+    val formattedDuration = remember(duration) {
+        duration?.let { ms ->
             val totalSeconds = ms / 1000
             val minutes = totalSeconds / 60
             val seconds = totalSeconds % 60

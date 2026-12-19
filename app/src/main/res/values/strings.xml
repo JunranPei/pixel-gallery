@@ -161,6 +161,9 @@
     <string name="video_capture_directory">Frame capture folder</string>
     <string name="video_capture_default_directory">Use default folder</string>
     <string name="video_directory_error">Cannot access this folder. Choose another folder.</string>
+    <string name="video_playback_failed">Unable to play this video</string>
+    <string name="video_use_software_decoder">Play with software decoding</string>
+    <string name="open_video_file">Open video file</string>
     <string name="video_mute">Mute</string>
     <string name="video_rotate_screen">Rotate screen</string>
     <string name="video_show_actions">Show playback controls</string>

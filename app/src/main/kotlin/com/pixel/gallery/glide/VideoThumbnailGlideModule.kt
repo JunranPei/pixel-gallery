@@ -20,6 +20,7 @@ import com.bumptech.glide.load.model.ModelLoaderFactory
 import com.bumptech.glide.load.model.MultiModelLoaderFactory
 import com.bumptech.glide.module.LibraryGlideModule
 import com.bumptech.glide.signature.ObjectKey
+import com.pixel.gallery.glide.SoftwareVideoPreview.isFlatVideoFrame
 import com.pixel.gallery.utils.BitmapUtils
 import com.pixel.gallery.utils.MemoryUtils
 import com.pixel.gallery.utils.StorageUtils.openMetadataRetriever
@@ -27,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlin.math.min
@@ -48,7 +50,7 @@ class VideoThumbnail(
 
 internal class VideoThumbnailLoader : ModelLoader<VideoThumbnail, Bitmap> {
     override fun buildLoadData(model: VideoThumbnail, width: Int, height: Int, options: Options): ModelLoader.LoadData<Bitmap> {
-        val cacheKey = "${model.uri}-${model.frameTimeMicros ?: "auto"}-${model.cacheVersion}-${width}x${height}"
+        val cacheKey = "${model.uri}-${model.frameTimeMicros ?: "auto-v4"}-${model.cacheVersion}-${width}x${height}"
         return ModelLoader.LoadData(ObjectKey(cacheKey), VideoThumbnailFetcher(model, width, height))
     }
 
@@ -63,12 +65,31 @@ internal class VideoThumbnailLoader : ModelLoader<VideoThumbnail, Bitmap> {
 
 internal class VideoThumbnailFetcher(private val model: VideoThumbnail, val width: Int, val height: Int) : DataFetcher<Bitmap> {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val cancelled = AtomicBoolean()
+
+    private fun useSoftwarePreview(callback: DataCallback<in Bitmap>, original: Bitmap? = null) {
+        if (cancelled.get()) {
+            original?.recycle()
+            return
+        }
+        val decoded = if ((model.frameTimeMicros ?: 0L) == 0L) {
+            SoftwareVideoPreview.bitmap(
+                model.context, model.uri, width, height, cancelled::get,
+                representative = model.frameTimeMicros == null,
+            )
+        } else null
+        if (decoded != null) original?.recycle()
+        val bitmap = decoded ?: original
+        if (cancelled.get()) bitmap?.recycle()
+        else if (bitmap != null) callback.onDataReady(bitmap)
+        else callback.onLoadFailed(IOException("Unable to read a video frame"))
+    }
 
     override fun loadData(priority: Priority, callback: DataCallback<in Bitmap>) {
         ioScope.launch {
             val retriever = openMetadataRetriever(model.context, model.uri)
             if (retriever == null) {
-                callback.onLoadFailed(Exception("failed to initialize MediaMetadataRetriever for uri=${model.uri}"))
+                useSoftwarePreview(callback)
             } else {
                 try {
                     var bitmap: Bitmap? = null
@@ -160,13 +181,13 @@ internal class VideoThumbnailFetcher(private val model: VideoThumbnail, val widt
                         }
                     }
 
-                    if (bitmap == null) {
-                        callback.onLoadFailed(Exception("failed to get embedded picture or any frame for uri=${model.uri}"))
+                    if (bitmap == null || model.frameTimeMicros == null && bitmap.isFlatVideoFrame()) {
+                        useSoftwarePreview(callback, bitmap)
                     } else {
                         callback.onDataReady(bitmap)
                     }
                 } catch (e: Exception) {
-                    callback.onLoadFailed(e)
+                    useSoftwarePreview(callback)
                 } finally {
                     // cannot rely on `MediaMetadataRetriever` being `AutoCloseable` on older APIs
                     retriever.release()
@@ -195,8 +216,7 @@ internal class VideoThumbnailFetcher(private val model: VideoThumbnail, val widt
     // already cleaned up in loadData and ByteArrayInputStream will be GC'd
     override fun cleanup() {}
 
-    // cannot cancel
-    override fun cancel() {}
+    override fun cancel() { cancelled.set(true) }
 
     override fun getDataClass(): Class<Bitmap> = Bitmap::class.java
 

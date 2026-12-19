@@ -631,11 +631,12 @@ object StorageUtils {
 
     fun openMetadataRetriever(context: Context, uri: Uri): MediaMetadataRetriever? {
         val effectiveUri = getOriginalUri(context, uri)
+        val retriever = MediaMetadataRetriever()
         return try {
-            MediaMetadataRetriever().apply {
-                setDataSource(context, effectiveUri)
-            }
+            retriever.setDataSource(context, effectiveUri)
+            retriever
         } catch (_: Exception) {
+            runCatching { retriever.release() }
             Log.w(LOG_TAG, "failed to initialize MediaMetadataRetriever for uri=$uri effectiveUri=$effectiveUri")
             null
         }

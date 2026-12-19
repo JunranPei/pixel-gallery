@@ -451,7 +451,7 @@ internal fun ViewerScreen(
             pagerState.scrollToPage(photos.lastIndex)
         }
     }
-    var showUI by rememberSaveable { mutableStateOf(true) }
+    var showUI by rememberSaveable { mutableStateOf(false) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var indexMenuAnchor by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
@@ -1129,7 +1129,8 @@ internal fun ViewerScreen(
                             )
                         }
                     }
-                    if (currentIndexTarget != null) {
+                    val softwarePlayback = toolbarVideo?.takeIf { it.uri == currentMedia?.uri && it.canUseSoftwareDecoder }
+                    if (currentIndexTarget != null || softwarePlayback != null) {
                         IconButton(modifier = Modifier.onGloballyPositioned { indexMenuAnchor = it.boundsInWindow() }
                             .alpha(if (indexMenuSourceHidden) 0f else 1f), onClick = {
                             showUI = true
@@ -1146,6 +1147,15 @@ internal fun ViewerScreen(
                         onReopen = { showMenu = true },
                         onSourceHidden = { indexMenuSourceHidden = it },
                     ) {
+                        softwarePlayback?.let { playback ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.video_use_software_decoder)) },
+                                onClick = {
+                                    showMenu = false
+                                    playback.playWithSoftwareDecoder()
+                                },
+                            )
+                        }
                         currentIndexTarget?.takeUnless { com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE }?.let { indexTarget ->
                             val indexReady = imageIndexReady == true
                             val indexChecking = imageIndexReady == null
@@ -1242,10 +1252,10 @@ internal fun ViewerScreen(
             pageSpacing = 16.dp,
             beyondViewportPageCount = if (com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE) 0 else 1,
             userScrollEnabled = !isPlayingMotion && !pagerReturningToSettledPage && !opening.isRunning,
-            key = { photos[it].contentId }
+            key = { page -> photos.getOrNull(page)?.contentId ?: page }
         ) { page ->
             if (com.pixel.gallery.BuildConfig.IMAGE_LOAD_NO_CACHE && page != pagerState.settledPage) return@HorizontalPager
-            val media = photos[page]
+            val media = photos.getOrNull(page) ?: return@HorizontalPager
             val mediaIndexPath = remember(media.path) {
                 media.path.takeIf { it.isNotEmpty() }?.let { File(it).absolutePath }
             }
@@ -1323,12 +1333,7 @@ internal fun ViewerScreen(
                 contentAlignment = Alignment.Center
             ) {
                 if (isVideo) {
-                    val shouldPrepareVideo by remember(pagerState, page) {
-                        derivedStateOf {
-                            page == pagerState.settledPage ||
-                                pagerState.layoutInfo.visiblePagesInfo.any { it.index == page }
-                        }
-                    }
+                    val shouldPrepareVideo = pagerState.settledPage == page
                     val firstFrameModel = remember(media.uri, media.dateModifiedMillis) {
                         VideoThumbnail(
                             context = context,
@@ -1343,6 +1348,7 @@ internal fun ViewerScreen(
                         rotationGesture = rotationGesture,
                         contentRotation = contentRotation.takeIf { pagerState.settledPage == page },
                         filePath = media.path,
+                        sourceMimeType = media.sourceMimeType,
                         fallbackDurationMillis = media.durationMillis ?: 0L,
                         firstFrameModel = firstFrameModel,
                         showUI = showUI, 
@@ -2062,6 +2068,7 @@ internal fun ViewerScreen(
         if (isForeground && showInfo && currentMedia != null) {
             InfoBottomSheet(
                 media = currentMedia,
+                videoSize = toolbarVideo?.takeIf { it.uri == currentMedia.uri }?.videoSize,
                 viewModel = viewModel,
                 onDismiss = { showInfo = false },
                 labels = currentLabels,
@@ -2322,10 +2329,26 @@ fun InfoBottomSheet(
     canEditLabels: Boolean = true,
     onEditLabels: () -> Unit = {},
     onOpenLabel: (Long) -> Unit = {},
+    videoSize: androidx.media3.common.VideoSize? = null,
 ) {
     val displayPath = media.vaultOriginalPath ?: media.path
     val metadata = remember(displayPath) { viewModel.getMediaMetadata(displayPath) }
     val coords = remember(displayPath) { viewModel.getCoordinates(displayPath) }
+    val context = LocalContext.current
+    val hasDatabaseSize = media.width > 0 && media.height > 0
+    val playingSize = videoSize?.takeIf { it.width > 0 && it.height > 0 }
+    val isVideo = media.sourceMimeType.startsWith("video/")
+    val parsedSize by produceState<android.util.Size?>(null, media.uri, hasDatabaseSize, playingSize) {
+        value = if (isVideo && !hasDatabaseSize && playingSize == null) withContext(Dispatchers.IO) {
+            com.pixel.gallery.glide.SoftwareVideoPreview.dimensions(context, Uri.parse(media.uri), media.sourceMimeType)
+        } else null
+    }
+    val dimensions = when {
+        isVideo && playingSize != null -> "${playingSize.width} x ${playingSize.height}"
+        hasDatabaseSize -> "${media.width} x ${media.height}"
+        parsedSize != null -> "${parsedSize!!.width} x ${parsedSize!!.height}"
+        else -> null
+    }
 
     MaterialTheme(motionScheme = com.pixel.gallery.ui.components.GalleryPopupMotionScheme) {
     val sheetState = rememberModalBottomSheetState()
@@ -2359,7 +2382,8 @@ fun InfoBottomSheet(
                 modifier = Modifier.padding(bottom = 24.dp)
             )
 
-            InfoRow(Icons.Outlined.Image, displayPath.substringAfterLast("/"), "${media.width} x ${media.height} • ${media.sizeBytes / 1024} KB")
+            InfoRow(Icons.Outlined.Image, displayPath.substringAfterLast("/"),
+                listOfNotNull(dimensions, "${media.sizeBytes / 1024} KB").joinToString(" • "))
             InfoRow(Icons.Outlined.Folder, "Storage Path", displayPath)
             // Sharing apps can strip EXIF while MediaStore still retains DATE_TAKEN.
             // Fall back through the timestamps already collected for this item.
@@ -2487,6 +2511,7 @@ fun InfoRow(
 internal fun VideoPlayer(
     uri: String, 
     filePath: String = "",
+    sourceMimeType: String? = null,
     fallbackDurationMillis: Long = 0L,
     firstFrameModel: Any? = null,
     modifier: Modifier = Modifier,
@@ -2566,6 +2591,7 @@ internal fun VideoPlayer(
             host, context, uri, "$uri:$sourceVersion", videoViewModel.repository,
             settings!!.copy(autoplay = settings!!.autoplay || startOnOpen), isMotionPhoto, { latestEnded() },
             initialWindowState = if (isMotionPhoto) null else windowState.snapshot(uri),
+            sourceMimeType = sourceMimeType,
         ) else null
         val readWindowState = value?.takeUnless { isMotionPhoto }?.let { player -> { player.windowSnapshot() } }
         if (readWindowState != null) windowState.attach(readWindowState)
@@ -2654,10 +2680,10 @@ internal fun VideoPlayer(
             }
         }
     }
-    val videoRatio = session?.let {
-        val w = it.native?.width ?: it.videoSize.width
-        val h = it.native?.height ?: it.videoSize.height
-        if (w > 0 && h > 0) w.toFloat() * (if (it.native == null) it.videoSize.pixelWidthHeightRatio else 1f) / h else 16f / 9f
+    val videoRatio = session?.videoSize?.let { size ->
+        val w = size.width
+        val h = size.height
+        if (w > 0 && h > 0) w.toFloat() * size.pixelWidthHeightRatio / h else 16f / 9f
     } ?: (16f / 9f)
     val surfaceTransition = rememberVideoSurfaceTransition(session,
         contentRotation?.let { it.busy || it.settledDegrees != 0 } == true)
@@ -2674,7 +2700,7 @@ internal fun VideoPlayer(
         val sourceWidth = nativeVideoView?.width ?: exoPlayer?.videoSize?.width ?: 0
         val sourceHeight = nativeVideoView?.height ?: exoPlayer?.videoSize?.height ?: 0
         if (width <= 0f || height <= 0f || sourceWidth <= 0 || sourceHeight <= 0) null else {
-            val pixelRatio = exoPlayer?.videoSize?.pixelWidthHeightRatio ?: 1f
+            val pixelRatio = session?.videoSize?.pixelWidthHeightRatio ?: 1f
             val rawRatio = sourceWidth.toFloat() * pixelRatio / sourceHeight
             val ratio = if ((contentRotation?.settledDegrees ?: 0) % 180 != 0) 1f / rawRatio else rawRatio
             val fitWidth = minOf(width, height * ratio)
@@ -2763,7 +2789,15 @@ internal fun VideoPlayer(
         }
         }
 
-        if (!isMotionPhoto) {
+        if (!isMotionPhoto && session?.error == true) {
+            Text(
+                text = stringResource(R.string.video_playback_failed),
+                color = Color.White,
+                modifier = Modifier.align(Alignment.Center)
+                    .background(Color.Black.copy(alpha = 0.65f), MaterialTheme.shapes.small)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            )
+        } else if (!isMotionPhoto) {
             val currentZoom = zoomableState.contentTransformation.takeIf { it.isSpecified }?.scaleMetadata?.userZoom ?: 1f
             VideoControls(
                 player = exoPlayer,
@@ -2802,6 +2836,7 @@ fun VideoControls(
     var currentPosition by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var isDragging by remember { mutableStateOf(false) }
+    var canSeek by remember(player, nativeVideoView) { mutableStateOf(false) }
 
     LaunchedEffect(player, nativeVideoView, isDragging, fallbackDurationMillis, isForeground, isVisible) {
         if (!isForeground || !isVisible) return@LaunchedEffect
@@ -2809,6 +2844,7 @@ fun VideoControls(
             try {
                 if (nativeVideoView != null) {
                     isPlaying = nativeVideoView.isPlaying
+                    canSeek = nativeVideoView.canSeek
                     if (!isDragging) {
                         currentPosition = nativeVideoView.currentPosition.toLong().coerceAtLeast(0L)
                     }
@@ -2816,6 +2852,7 @@ fun VideoControls(
                     duration = if (nvDuration > 0L) nvDuration else fallbackDurationMillis.coerceAtLeast(0L)
                 } else if (player != null) {
                     isPlaying = player.isPlaying
+                    canSeek = player.isCurrentMediaItemSeekable
                     if (!isDragging) {
                         currentPosition = player.currentPosition.coerceAtLeast(0L)
                     }
@@ -2895,7 +2932,7 @@ fun VideoControls(
                     inactiveTrackColor = Color.White.copy(alpha = 0.3f),
                 )
                 Slider(
-                    value = currentPosition.toFloat(),
+                    value = if (duration > 0L) currentPosition.toFloat() else 0f,
                     onValueChange = { 
                         isDragging = true
                         currentPosition = it.toLong()
@@ -2904,7 +2941,7 @@ fun VideoControls(
                         isDragging = false
                         try {
                             if (nativeVideoView != null) {
-                                nativeVideoView.seekTo(currentPosition.toInt())
+                                nativeVideoView.seekTo(currentPosition)
                             } else {
                                 player?.seekTo(currentPosition)
                             }
@@ -2912,6 +2949,7 @@ fun VideoControls(
                         } catch (e: Exception) {}
                     },
                     valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
+                    enabled = canSeek && duration > 0,
                     colors = progressColors,
                     track = { state -> SliderDefaults.Track(
                         sliderState = state,
@@ -2929,7 +2967,7 @@ fun VideoControls(
                         color = Color.White
                     )
                     Text(
-                        text = formatTime(duration),
+                        text = if (duration > 0) formatTime(duration) else "—",
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White
                     )

@@ -58,6 +58,7 @@ internal class VideoSurfaceHost(context: Context, private val session: VideoPlay
                     "kind=surface size=${width}x$height format=$format host=${hashCode()} " +
                         session.diagnosticsSnapshot(),
                 )
+                if (bound === holder.surface) native?.resizeSurface(width, height)
             }
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 ViewerLoadMetrics.event(
@@ -111,13 +112,15 @@ internal class VideoSurfaceHost(context: Context, private val session: VideoPlay
                 textureOutput = output
                 selectOutput()
             }
-            override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {}
+            override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {
+                if (bound === output) native?.resizeSurface(width, height)
+            }
             override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
                 ViewerLoadMetrics.event(
                     "VIDEO_TEXTURE_UPDATED",
                     "host=${hashCode()} session=${session.id}",
                 )
-                output?.let { session.outputReadiness.rendered(it) }
+                output?.let(session::onTextureFrame)
             }
             override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
                 ViewerLoadMetrics.event(
@@ -147,14 +150,12 @@ internal class VideoSurfaceHost(context: Context, private val session: VideoPlay
         session.texture = if (wantTexture) textureView else null
         session.outputReadiness.bind(output, wantTexture)
         val bindStart = System.nanoTime()
-        if (native == null) session.player.setVideoSurface(output) else native.setSurface(output)
+        if (native == null) session.player.setVideoSurface(output)
+        else native.setSurface(output, width, height)
         bound = output
         session.onVideoOutputAttached(true)
         ViewerLoadMetrics.event("VIDEO_OUTPUT_BIND_DONE",
             "session=${session.id} durationNs=${System.nanoTime() - bindStart}")
-        if (native != null) {
-            if (wantTexture) native.refreshPausedFrame() else session.nativeSurfaceBound(ordinary)
-        }
     }
 
     private fun clearIfBound(output: Surface) {
@@ -163,11 +164,13 @@ internal class VideoSurfaceHost(context: Context, private val session: VideoPlay
             "VIDEO_OUTPUT_UNBIND",
             "valid=${output.isValid} host=${hashCode()} session=${session.id} ${session.diagnosticsSnapshot()}",
         )
-        if (native == null) session.player.clearVideoSurface(output)
-        else if (session.outputReadiness.owns(output)) native.setSurface(null)
-        session.outputReadiness.unbind(output)
         bound = null
-        session.onVideoOutputAttached(false)
+        if (native == null) session.player.clearVideoSurface(output)
+        if (session.outputReadiness.owns(output)) {
+            native?.setSurface(null)
+            session.outputReadiness.unbind(output)
+            session.onVideoOutputAttached(false)
+        }
     }
 
     private fun releaseTexture() {

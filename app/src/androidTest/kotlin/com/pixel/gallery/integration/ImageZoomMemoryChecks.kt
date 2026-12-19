@@ -24,6 +24,8 @@ import com.pixel.gallery.ui.viewer.SimpleSubsamplingImageView
 import com.pixel.gallery.ui.viewer.ViewerTransformStateStore
 import com.pixel.gallery.ui.viewer.rememberedImageTransforms
 import com.pixel.gallery.data.repository.VideoSettingsRepository
+import com.pixel.gallery.data.repository.SavedViewerZoom
+import com.pixel.gallery.data.repository.viewerMemoryRecords
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import java.io.File
@@ -45,7 +47,7 @@ internal class ImageZoomMemoryChecks(private val instrumentation: Instrumentatio
     private fun record(line: String) { report += line; File(output, "report.txt").appendText("$line\n") }
     private fun freshStore() = ViewerTransformStateStore(
         readSaved = { name -> preferences.getString(name, null)?.let { gson.fromJson(it, SubsamplingScaleImageView.ViewState::class.java) } },
-        writeSaved = { name, state -> preferences.edit().putString(name, gson.toJson(state)).commit(); Unit },
+        writeSaved = { name, state, _ -> preferences.edit().putString(name, gson.toJson(state)).commit(); Unit },
     )
     fun exercise(): String {
         val probe = freshStore()
@@ -69,8 +71,41 @@ internal class ImageZoomMemoryChecks(private val instrumentation: Instrumentatio
             override fun getApplicationContext(): Context = this
             override fun getSharedPreferences(name: String, mode: Int) = context.getSharedPreferences("$token-$name", mode)
         }
+        val history = isolated.getSharedPreferences("viewer_memory", 0)
+        fun savedZoom(scale: Float) = SavedViewerZoom(scale, 1024f, 768f, 1f, 2048, 1536)
+        history.edit().also { edit ->
+            repeat(437) { edit.putString("image:zoom:fit-$it", gson.toJson(savedZoom(1f))) }
+            repeat(69) { edit.putString("image:zoom:old-zoom-$it", gson.toJson(savedZoom(2f))) }
+            repeat(4) { edit.putString("image:zoom:old-below-$it", gson.toJson(savedZoom(.65f))) }
+            edit.putString("image:rotation:legacy", "90")
+            edit.putString("video:rotation:legacy", "180")
+        }.commit()
         val repository = VideoSettingsRepository(isolated)
         runBlocking { repository.imageSettings.first { it != null } }
+        repository.saveZoom(false, "migration-new", savedZoom(3f), 1000L)
+        val migrated = history.all.viewerMemoryRecords()
+        check(migrated.size == 76)
+        check(migrated.keys.none { it.contains(":fit-") })
+        check(migrated.keys.count { it.contains(":old-zoom-") } == 69)
+        check(migrated.keys.count { it.contains(":old-below-") } == 4)
+        check(repository.contentRotation(false, "legacy") == 90 && repository.contentRotation(true, "legacy") == 180)
+        record("PASS Android preferences upgrade: 437 default records removed, 75 adjusted/rotation records retained")
+
+        check(history.edit().clear().commit())
+        for (index in 511 downTo 0) repository.saveZoom(false, "chronological-$index", savedZoom(2f), 1000L + index)
+        check(history.all.viewerMemoryRecords().size == 512)
+        val passive = rememberedImageTransforms(repository, ViewerTransformStateStore()) { true }
+        val previous = history.all
+        passive.get("chronological-0")?.let { passive.save("chronological-0", it, "preview-sync") }
+        passive.checkpoint()
+        check(history.all == previous)
+        repository.saveZoom(false, "chronological-1", savedZoom(3f), 2000L)
+        repository.saveZoom(false, "chronological-new", savedZoom(2f), 3000L)
+        check(repository.zoom(false, "chronological-0") == null)
+        check(repository.zoom(false, "chronological-1")?.scale == 3f)
+        check(history.all.viewerMemoryRecords().size == 512)
+        record("PASS Android preferences cap: oldest actual adjustment evicted; background checkpoint preserved its age")
+
         fun reopened() = rememberedImageTransforms(repository, ViewerTransformStateStore()) { true }
         var session = reopened()
         for (scale in listOf(3f, 1.4f, 1f, .65f)) {
@@ -79,7 +114,9 @@ internal class ImageZoomMemoryChecks(private val instrumentation: Instrumentatio
             session = reopened()
             val actual = session.get("exit-and-reopen")?.scale ?: 1f
             check(abs(actual - scale) < .001f) { "Real repository reopen expected=$scale actual=$actual" }
-            check(abs(repository.zoom(false, "exit-and-reopen")!!.scale - scale) < .001f)
+            val persisted = repository.zoom(false, "exit-and-reopen")
+            if (scale == 1f) check(persisted == null)
+            else check(abs(persisted!!.scale - scale) < .001f)
         }
         record("PASS real settings repository: fresh viewer session reads final 1.4 / fit / 0.65 sizes from persistent history")
 

@@ -85,6 +85,9 @@
     <string name="video_capture_directory">截帧保存位置</string>
     <string name="video_capture_default_directory">使用默认文件夹</string>
     <string name="video_directory_error">无法访问此文件夹，请重新选择。</string>
+    <string name="video_playback_failed">无法播放此视频</string>
+    <string name="video_use_software_decoder">使用软件解码播放</string>
+    <string name="open_video_file">打开视频文件</string>
     <string name="video_mute">静音</string>
     <string name="video_rotate_screen">切换屏幕方向</string>
     <string name="video_show_actions">展开播放操作</string>

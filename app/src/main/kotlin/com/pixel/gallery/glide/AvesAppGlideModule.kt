@@ -163,7 +163,7 @@ class AvesAppGlideModule : AppGlideModule() {
                     traceViewerLoad,
                 )
             } else if (isVideo(mimeType)) {
-                VideoThumbnail(context, uri)
+                VideoThumbnail(context, uri, cacheVersion = dateModifiedMillis)
             } else {
                 StorageUtils.getGlideSafeUri(context, uri, mimeType, sizeBytes)
             }

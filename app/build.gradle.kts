@@ -46,7 +46,7 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace = "com.pixel.gallery"
     testBuildType = if (imageLoadDiagnostic) "release" else "debug"
-    compileSdk = 35
+    compileSdk = 36
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -113,8 +113,8 @@ android {
         testInstrumentationRunner = if (imageSchedulingProbe)
             "com.pixel.gallery.integration.ImageSchedulingProbe"
         else "com.pixel.gallery.integration.QuickSortSafetyInstrumentation"
-        versionCode = 2093
-        versionName = "4.3.7.4-multi-entry"
+        versionCode = 2104
+        versionName = "4.3.7.15-multi-entry"
     }
 
     signingConfigs {
@@ -255,6 +255,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-ui:$media3Version")
     implementation("androidx.media3:media3-common:$media3Version")
+    implementation("org.videolan.android:libvlc-all:3.7.8")
 
     // Biometric
     implementation("androidx.biometric:biometric:1.2.0-alpha05")

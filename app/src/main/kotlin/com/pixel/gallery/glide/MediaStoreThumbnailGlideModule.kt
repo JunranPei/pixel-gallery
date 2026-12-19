@@ -17,6 +17,7 @@ import com.bumptech.glide.load.model.ModelLoaderFactory
 import com.bumptech.glide.load.model.MultiModelLoaderFactory
 import com.bumptech.glide.signature.ObjectKey
 import com.pixel.gallery.utils.BitmapUtils.applyExifOrientation
+import com.pixel.gallery.glide.SoftwareVideoPreview.isFlatVideoFrame
 import com.pixel.gallery.utils.MimeTypes.isVideo
 import com.pixel.gallery.utils.MimeTypes.needRotationAfterContentResolverThumbnail
 import com.pixel.gallery.utils.StorageUtils.openMetadataRetriever
@@ -82,7 +83,7 @@ internal class MediaStoreThumbnailLoader(private val context: Context) : ModelLo
     ): ModelLoader.LoadData<Bitmap> {
         val decoderVersion = if (com.pixel.gallery.BuildConfig.JPEG_DC_PREVIEW_ENABLED && model.minimumLongEdgePixels > 0) "dc-v1-" else ""
         val minimumVersion = if (model.minimumLongEdgePixels > 0) "${decoderVersion}min${model.minimumLongEdgePixels}-" else ""
-        val version = if (isVideo(model.mimeType)) "" else "aspect-v2-${model.allowSourceFallback}-$minimumVersion"
+        val version = if (isVideo(model.mimeType)) "video-v4-${model.allowSourceFallback}-" else "aspect-v2-${model.allowSourceFallback}-$minimumVersion"
         val cacheKey = ObjectKey("$version${model.uri}-${model.dateModifiedMillis}-${model.rotationDegrees}-${width}x${height}")
         return ModelLoader.LoadData(cacheKey, MediaStoreThumbnailFetcher(context, model, width, height))
     }
@@ -247,7 +248,7 @@ internal class MediaStoreThumbnailFetcher(
                 val contentId = model.uri.tryParseId() ?: model.uri.hashCode()
                 val decoderVersion = if (com.pixel.gallery.BuildConfig.JPEG_DC_PREVIEW_ENABLED && model.minimumLongEdgePixels > 0) "dc_v1_" else ""
                 val minimumVersion = if (model.minimumLongEdgePixels > 0) "${decoderVersion}min${model.minimumLongEdgePixels}_${width}x${height}_" else ""
-                val version = if (isVideo(model.mimeType)) "" else "aspect_v2_${model.allowSourceFallback}_$minimumVersion"
+                val version = if (isVideo(model.mimeType)) "video_v3_${model.allowSourceFallback}_" else "aspect_v2_${model.allowSourceFallback}_$minimumVersion"
                 val cacheFileName = "${version}${contentId}_${model.dateModifiedMillis}_${model.rotationDegrees}" +
                     if (isGridView) "_q75.jpg" else ".jpg"
                 persistentFile = File(persistentDir, cacheFileName)
@@ -357,7 +358,8 @@ internal class MediaStoreThumbnailFetcher(
 
             // Tiny decorative covers can decline expensive original/video decoding.
             if (cancelled.get()) { bitmap?.recycle(); return }
-            if (bitmap == null && model.allowSourceFallback) {
+            val video = isVideo(model.mimeType)
+            if (model.allowSourceFallback && (bitmap == null || video && bitmap.isFlatVideoFrame())) {
                 if (model.traceViewerLoad) {
                     ViewerLoadMetrics.event(
                         "MEDIASTORE_THUMB_FALLBACK_START",
@@ -365,8 +367,15 @@ internal class MediaStoreThumbnailFetcher(
                         imageKey = metricsKey,
                     )
                 }
-                bitmap = if (isVideo(model.mimeType)) {
-                    decodeVideoFallback()
+                bitmap = if (video) {
+                    var candidate = bitmap ?: decodeVideoFallback()
+                    if (candidate == null || candidate.isFlatVideoFrame()) {
+                        SoftwareVideoPreview.bitmap(context, model.uri, width, height, cancelled::get)?.let {
+                            candidate?.recycle()
+                            candidate = it
+                        }
+                    }
+                    candidate
                 } else {
                     decodeFallbackStream()
                 }

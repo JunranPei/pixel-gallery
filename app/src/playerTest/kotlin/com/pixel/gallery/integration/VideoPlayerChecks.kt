@@ -18,9 +18,12 @@ import com.pixel.gallery.MainActivity
 import com.pixel.gallery.R
 import com.pixel.gallery.data.repository.*
 import com.pixel.gallery.ui.viewer.VideoPlaybackSession
+import com.pixel.gallery.ui.viewer.captureSessionFrame
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
@@ -92,9 +95,9 @@ internal class VideoPlayerChecks(private val instrumentation: Instrumentation) {
                 .first { it.taskInfo.taskId == activity.taskId }.moveToFront()
         }
     }
-    private fun open() {
+    private fun open(mimeType: String = "video/mp4") {
         activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
-            .setAction(Intent.ACTION_VIEW).setDataAndType(source, "video/mp4")
+            .setAction(Intent.ACTION_VIEW).setDataAndType(source, mimeType)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)) as MainActivity
         await("active video") { main { activity.videoSession?.firstFrame == true } }
         SystemClock.sleep(900)
@@ -108,6 +111,58 @@ internal class VideoPlayerChecks(private val instrumentation: Instrumentation) {
         MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Images.Media._ID),
         "${MediaStore.Images.Media.RELATIVE_PATH}=? AND ${MediaStore.Images.Media.IS_PENDING}=0", arrayOf("Pictures/Video captures/"), null,
     )!!.use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
+
+    fun exerciseCompatibility(): String = runBlocking {
+        val previous = repository.settings.filterNotNull().first()
+        val resolver = context.contentResolver
+        val report = mutableListOf<String>()
+        try {
+            for ((sample, autoplay) in listOf("mpeg1" to false, "mpeg2" to true)) {
+                val settings = previous.copy(autoplay = autoplay, muted = true,
+                    backgroundAction = VideoBackgroundAction.PAUSE, endAction = VideoEndAction.STOP)
+                repository.update { settings }
+                await("$sample settings") { repository.settings.value == settings }
+                source = checkNotNull(resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
+                    put(MediaStore.Video.Media.DISPLAY_NAME, "$sample-${UUID.randomUUID()}.mpg")
+                    put(MediaStore.Video.Media.MIME_TYPE, "video/mpeg")
+                    put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/PixelGalleryVideoQA/")
+                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                }))
+                try {
+                    resolver.openOutputStream(source)!!.use { stream ->
+                        instrumentation.context.assets.open("player/$sample.mpg").use { it.copyTo(stream) }
+                    }
+                    resolver.update(source, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+                    open("video/mpeg")
+                    val playback = session()
+                    val software = main { checkNotNull(playback.native) }
+                    check(main { software.isPlaying == autoplay && playback.outputReadiness.isBuffered })
+                    val firstFrame = withContext(Dispatchers.Main) { captureSessionFrame(playback, 64, 48) }
+                    if (!autoplay) main { playback.play() }
+                    val before = main { software.currentPosition }
+                    await("$sample playback progress") { main { software.currentPosition > before + 1_000 } }
+                    val secondFrame = withContext(Dispatchers.Main) { captureSessionFrame(playback, 64, 48) }
+                    main { playback.pause() }
+                    await("$sample pause") { main { !software.isPlaying } }
+                    try {
+                        check(!firstFrame.sameAs(secondFrame)) { "$sample rendered a static picture" }
+                        check((0 until secondFrame.width).any { x -> Color.red(secondFrame.getPixel(x, 16)) > 100 })
+                    } finally {
+                        firstFrame.recycle()
+                        secondFrame.recycle()
+                    }
+                    screenshot("compatibility-$sample")
+                    report += "$sample displays changing video frames and follows autoplay, play and pause"
+                } finally {
+                    if (::activity.isInitialized) main { activity.finish() }
+                    resolver.delete(source, null, null)
+                }
+            }
+        } finally {
+            repository.update { previous }
+        }
+        report.joinToString("\n")
+    }
 
     fun exercise(): String = runBlocking {
         val previous = repository.settings.filterNotNull().first()
@@ -220,13 +275,13 @@ internal class VideoPlayerChecks(private val instrumentation: Instrumentation) {
                 session().player.setMediaItem(androidx.media3.common.MediaItem.fromUri("file:///missing-player-qa-$token.mp4"))
                 session().player.prepare()
             }
-            await("platform fallback") { main { session().native?.width == 320 && session().firstFrame } }
+            await("software fallback") { main { session().native?.width == 320 && session().firstFrame } }
             main { session().pause() }
             check(main { session().setSpeed(1.25f) && session().speed == 1.25f })
-            showControls(); screenshot("05-platform-fallback")
+            showControls(); screenshot("05-software-fallback")
             val surfaceSize = main { session().surface!!.width to session().surface!!.height }
             check(kotlin.math.abs(surfaceSize.first.toFloat() / surfaceSize.second - 320f / 180) < .03f)
-            report += "V10: injected primary decoder failure uses actual platform fallback; speed and aspect preserved"
+            report += "V10: injected primary decoder failure uses software playback; speed and aspect preserved"
             repository.update { it.copy(rememberPosition = false, rememberSpeed = false, autoplay = false) }
             await("memory disabled") { main { !session().settings.rememberSpeed && !session().settings.rememberPosition } }
             main { activity.finish() }
