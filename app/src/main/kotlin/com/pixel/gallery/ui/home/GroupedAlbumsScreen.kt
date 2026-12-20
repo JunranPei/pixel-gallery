@@ -1,9 +1,7 @@
 package com.pixel.gallery.ui.home
 
-import androidx.compose.animation.core.animate
 import com.pixel.gallery.ui.components.GalleryMotion
 import androidx.compose.ui.geometry.Rect
-import kotlinx.coroutines.flow.collectLatest
 import android.graphics.CornerPathEffect
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -301,39 +299,6 @@ private class GroupPathCache(var bands: List<Rect> = emptyList(), val path: Path
 /** Paint only behind the existing grid. Measuring/placing album cards is never affected. */
 @Composable
 private fun Modifier.groupBackgrounds(state: LazyGridState, groups: Map<String, String?>, colors: Map<String, Color>, selectedGroup: String?, selectionColor: Color): Modifier {
-    var drawn by remember { mutableStateOf<Map<String, List<Rect>>>(emptyMap()) }
-    val latestGroups by rememberUpdatedState(groups)
-    LaunchedEffect(state) {
-        var lastKeys: List<Any> = emptyList()
-        snapshotFlow {
-            val cells = state.layoutInfo.visibleItemsInfo
-            val heights = cells.groupBy { it.row }.mapValues { (_, row) -> row.maxOf { it.size.height } }
-            cells.map { it.key } to cells.filter { latestGroups[it.key] != null }
-                .groupBy { latestGroups[it.key]!! }.mapValues { (_, members) ->
-                    members.groupBy { it.row }.values.map { row ->
-                        Rect(row.minOf { it.offset.x }.toFloat(), row.first().offset.y.toFloat(),
-                            row.maxOf { it.offset.x + it.size.width }.toFloat(),
-                            (row.first().offset.y + heights.getValue(row.first().row)).toFloat())
-                    }
-                }
-        }.collectLatest { (keys, target) ->
-            val previous = drawn
-            val morph = previous.isNotEmpty() && keys != lastKeys && !state.isScrollInProgress
-            lastKeys = keys
-            if (!morph) drawn = target else {
-                animate(0f, 1f, animationSpec = GalleryMotion.fraction()) { progress, _ ->
-                    drawn = target.mapValues { (group, bands) ->
-                        val old = previous[group] ?: bands
-                        List(maxOf(old.size, bands.size)) { i ->
-                            androidx.compose.ui.geometry.lerp(old.getOrElse(i) { old.last() },
-                                bands.getOrElse(i) { bands.last() }, progress)
-                        }
-                    }
-                }
-                drawn = target
-            }
-        }
-    }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val radius = with(density) { ExpressiveShapes.AlbumCornerRadius.toPx() }
     val geometry = remember(radius) { mutableMapOf<String, GroupPathCache>() }
@@ -342,15 +307,31 @@ private fun Modifier.groupBackgrounds(state: LazyGridState, groups: Map<String, 
     val corners = remember(radius) { CornerPathEffect(radius) }
     SideEffect { geometry.keys.retainAll(colors.keys) }
     return drawBehind {
+    // Read grid coordinates in the same frame as the cards, including at scroll end.
+    val layout = state.layoutInfo
+    val cells = layout.visibleItemsInfo
+    val heights = cells.groupBy { it.row }.mapValues { (_, row) -> row.maxOf { it.size.height } }
+    val groupBands = cells.filter { groups[it.key] != null }
+        .groupBy { groups[it.key]!! }.mapValues { (_, members) ->
+            members.groupBy { it.row }.values.map { row ->
+                val first = row.first()
+                Rect(
+                    left = row.minOf { it.offset.x }.toFloat(),
+                    top = first.offset.y.toFloat(),
+                    right = row.maxOf { it.offset.x + it.size.width }.toFloat(),
+                    bottom = (first.offset.y + heights.getValue(first.row)).toFloat(),
+                )
+            }
+        }
     val pad = 2.dp.toPx()
     drawIntoCanvas { canvas ->
         // Lazy-grid item offsets exclude its content padding. The draw modifier belongs
         // to the outer viewport, so translate into that same padded coordinate space.
         canvas.nativeCanvas.save()
         canvas.nativeCanvas.clipRect(0f, 0f, size.width, size.height)
-        canvas.nativeCanvas.translate(16.dp.toPx(), state.layoutInfo.beforeContentPadding.toFloat())
+        canvas.nativeCanvas.translate(16.dp.toPx(), layout.beforeContentPadding.toFloat())
         colors.forEach { (group, color) ->
-            val bands = drawn[group].orEmpty()
+            val bands = groupBands[group].orEmpty()
             if (bands.isEmpty()) return@forEach
             val cached = geometry.getOrPut(group) { GroupPathCache() }
             val path = cached.path
@@ -367,13 +348,13 @@ private fun Modifier.groupBackgrounds(state: LazyGridState, groups: Map<String, 
             if (cached.bands != bands) {
             path.rewind()
             bands.forEachIndexed { index, band ->
-                // Round before union: overlapping animated bands create tiny stair-step edges.
+                // Round before union to preserve the corners of overlapping bands.
                 // Applying CornerPathEffect only after union collapses those corners to zero.
                 rect(band.left - pad, band.top - pad, band.right + pad, band.bottom + pad, rounded = overlapping)
                 bands.getOrNull(index + 1)?.let { next ->
                     val left = maxOf(band.left, next.left)
                     val right = minOf(band.right, next.right)
-                    // Morphing rows initially overlap. Only bridge a real vertical gap;
+                    // Only bridge a real vertical gap;
                     // an inverted bridge cuts across their rounded outer corners.
                     if (right > left && next.top > band.bottom)
                         rect(left - pad, band.bottom - pad, right + pad, next.top + pad)
