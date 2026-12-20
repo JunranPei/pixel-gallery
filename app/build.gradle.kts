@@ -106,8 +106,8 @@ android {
         testInstrumentationRunner = if (imageSchedulingProbe)
             "com.pixel.gallery.integration.ImageSchedulingProbe"
         else "com.pixel.gallery.integration.QuickSortSafetyInstrumentation"
-        versionCode = 2104
-        versionName = "4.3.7.15"
+        versionCode = 2105
+        versionName = "4.3.7.16"
     }
 
     signingConfigs {
